@@ -1,0 +1,25 @@
+station_id,name_uz,name_ru,kind,lat,lon,km,dist_from_prev_km,elevation_m,planned_dwell_s,express_stop,in_scope,osm_km,position_source
+TJN,Toshkent-Janubiy,ст. Южный вокзал,station,41.259001,69.226301,0.0,,414.5,0,1,1,0.0,km: RL dataset; map: osm:8321581319
+TQM,To'qimachi,ст. Тукимачи,station,41.265323,69.249803,1.85,1.85,418.2,60,0,1,2.098,km: RL dataset; map: osm:2197464147
+TSH,Toshkent-Shimoliy (Yo'lovchi),ст. Северный вокзал,station,41.291019,69.287337,6.1,4.25,437.6,180,1,1,6.536,km: RL dataset; map: osm:2204812766
+SLR,Salor,ст. Салар,station,41.322905,69.313809,10.65,4.55,458.1,60,1,1,10.866,km: RL dataset; map: osm:2205021829
+SHB,Shahriobod,о.п. Шахриабад,halt,41.354572,69.339622,14.85,4.2,480.5,30,0,1,15.144,km: RL dataset; map: osm:1212917283
+FRZ,Feruza,о.п. Феруза,halt,41.36231,69.36633,17.55,2.7,501.9,30,0,1,17.838,km: RL dataset; map: osm:1214661494
+NRH,Nurhayot (Yalang'och),ст. Нурхаёт (Ялангач),station,41.364766,69.386803,19.3,1.75,515.1,60,0,1,19.636,km: RL dataset; map: osm:2205078665
+QDR,Qodiriya,ст. Кадырья,station,41.37367,69.422936,22.8,3.5,521.0,60,0,1,23.127,km: RL dataset; map: osm:1134060172
+QBR,Qibray,о.п. Кибрай,halt,41.389127,69.4555,26.05,3.25,539.6,45,1,1,26.34,km: RL dataset; map: osm:1212919476
+BYQ,Baytqo'rg'on (Oqqovoq),ст. Байткурган (Аккавак),station,41.415485,69.520664,32.2,6.15,553.8,60,0,1,32.517,km: RL dataset; map: osm:2205273978
+PLQ,Po'latquyuvchi,о.п. Пулаткуювчи,halt,41.429306,69.546098,34.8,2.6,568.7,30,0,1,35.149,km: RL dataset; map: osm:2985537238
+BZS,Bo'zsuv,ст. Бозсу,station,41.446287,69.575416,38.0,3.2,581.4,60,0,1,38.3,km: RL dataset; map: osm:2205274013
+NYZ,Niyozbek,о.п. Ниязбек,halt,41.466817,69.589797,40.7,2.7,595.8,30,0,1,40.941,km: RL dataset; map: osm:1512602565
+CHR,Chirchiq,ст. Чирчик,station,41.478908,69.59773,42.2,1.5,603.8,120,1,1,42.46,km: RL dataset; map: osm:1227748147
+ARH,Oronchi (o.p.),о.п. Аранчи,halt,41.504831,69.620082,45.6,3.4,621.2,30,0,1,45.91,km: RL dataset; map: osm:14257379930
+ARS,Aranchi (st.),ст. Аранчи,station,41.528746,69.650615,49.4,3.8,641.5,60,0,1,49.639,km: RL dataset; map: osm:2281742610
+PRG,Parg'os,о.п. Паргос,halt,41.545105,69.679895,52.4,3.0,652.4,30,0,1,52.684,km: RL dataset; map: osm:1212921360
+ISK,Iskandar,о.п. Искандер,halt,41.560034,69.708037,55.25,2.85,664.1,30,0,1,55.561,km: RL dataset; map: osm:2985537231
+BRJ,Barraj,ст. Барраж,station,41.569901,69.731634,57.5,2.25,666.5,60,0,1,57.816,km: RL dataset; map: osm:2985537230
+GZK,G'azalkent,о.п. Газалкент,halt,41.567951,69.772675,61.35,3.85,689.0,60,1,1,61.654,km: RL dataset; map: osm:1227744897
+BST,Bo'stonliq,о.п. Бостанлык,halt,41.566789,69.792487,63.1,1.75,702.8,30,0,1,63.392,km: RL dataset; map: osm:2316446983
+K53,53-km,о.п. 53 км.,halt,41.577029,69.817379,65.5,2.4,717.5,30,0,1,65.76,km: RL dataset; map: osm:2985545820
+QRQ,Qoronqul,о.п. Каранкуль,halt,41.59856,69.868374,70.35,4.85,739.7,30,0,1,70.668,km: RL dataset; map: osm:14257685102
+XJK,Xo'jakent,ст. Ходжикент,station,41.617556,69.917016,74.889,4.539,757.9,0,1,1,75.262,km: RL dataset; map: osm:1124471506

@@ -1,0 +1,130 @@
+import { Link } from "react-router-dom";
+import { useState } from "react";
+import { EnergyChart, LegSpeedChart } from "../components/Charts";
+import { useApp } from "../store";
+import { clock, fmt, mmss } from "../lib/format";
+import { useT } from "../lib/i18n";
+import InfoTip from "../components/InfoTip";
+
+export default function ReportPage() {
+  const { result: res, timetable } = useApp();
+  const [leg, setLeg] = useState(0);
+  const T = useT();
+  if (!res || !timetable) {
+    return (
+      <div className="page empty">
+        <h1>{T.reportTitle}</h1>
+        <p>{T.reportEmpty}</p>
+        <Link className="btn-primary" to="/">{T.toSimulator}</Link>
+      </div>
+    );
+  }
+  const S = res.summary;
+  const names = Object.fromEntries(timetable.stations.map((s) => [s.id, s.name]));
+  const first = res.schedule[0], last = res.schedule[res.schedule.length - 1];
+  const maxLeg = Math.max(...res.legs.map((l) => Math.max(l.energy, l.refEnergy)));
+  const good = S.saving <= 0.5;
+
+  return (
+    <div className="page report">
+      <header className="page-head">
+        <span className="eyebrow">{T.energyReport}</span>
+        <h1>{first.name} → {last.name}</h1>
+        <p className="meta">
+          {clock(first.dep ?? 0, false)}–{clock(last.arr ?? 0, false)} · {res.req.run.service === "express" ? T.express : T.regularRun} ·{" "}
+          {T.stock[res.req.stockId]} · {T.drivers[res.req.driver].title} · {T.passengersN(res.req.passengers)} · {T.season[res.req.season]}
+        </p>
+      </header>
+
+      <section className="kpis">
+        <div className="kpi"><span className="with-info">{T.kpiUsed}<InfoTip k="kpiUsed" /></span><b>{fmt(S.energy, 0)}</b><small>{T.kwh} · {fmt(S.kwhPerKm, 1)} {T.kwh}/km</small></div>
+        <div className="kpi"><span className="with-info">{T.kpiWithAdvice}<InfoTip k="kpiRef" /></span><b>{fmt(S.refEnergy, 0)}</b><small>{T.kpiWouldBe}</small></div>
+        <div className={`kpi ${good ? "pos" : "neg"}`}>
+          <span className="with-info">{good ? T.kpiEfficient : T.kpiSaving}<InfoTip k="kpiSaving" /></span>
+          <b>{good ? "✓" : `${fmt(S.savingPct, 1)}%`}</b>
+          <small>{good ? T.kpiFollowed : T.kpiExtra(fmt(S.saving, 0))}</small>
+        </div>
+        <div className="kpi"><span className="with-info">{T.kpiFinal}<InfoTip k="kpiFinal" /></span><b>{S.arrivalDelay > 30 ? `+${mmss(S.arrivalDelay)}` : S.arrivalDelay < -30 ? `−${mmss(S.arrivalDelay)}` : "0:00"}</b>
+          <small>{S.arrivalDelay > 30 ? T.late : S.arrivalDelay < -30 ? T.early : T.onTime}</small></div>
+      </section>
+
+      <section className="card">
+        <h2 className="with-info">{T.summary}<InfoTip k="breakdown" /></h2>
+        <p className="report-text">{T.reportText(S, res.deviations)}</p>
+        <div className="breakdown" aria-label={T.breakdown}>
+          <div className="bd-bar">
+            <i className="bd-tr" style={{ flex: S.traction }} />
+            <i className="bd-aux" style={{ flex: S.aux }} />
+          </div>
+          <div className="bd-legend">
+            <span><i className="bd-tr" />{T.motors} {fmt(S.traction, 0)}</span>
+            <span><i className="bd-aux" />{T.aux} {fmt(S.aux, 0)}</span>
+            {S.regen > 0.5 && <span><i className="bd-reg" />{T.regen} −{fmt(S.regen, 0)}</span>}
+            <span>{T.kwh}</span>
+          </div>
+        </div>
+      </section>
+
+      <section className="card">
+        <h2 className="with-info">{T.energyAlong}<InfoTip k="energyChart" /></h2>
+        <div className="legend"><span className="k act">{T.actualUse}</span><span className="k ref">{T.followingAdvice}</span><span className="k waste">{T.wasteUse}</span></div>
+        <EnergyChart res={res} height={200} />
+        <p className="chart-note">{T.wasteNote}</p>
+      </section>
+
+      <section className="card">
+        <h2 className="with-info">{T.speedByLeg}<InfoTip k="speedChart" /></h2>
+        <label className="leg-select">
+          <span>{T.pickLeg}</span>
+          <select value={Math.min(leg, res.legs.length - 1)} onChange={(e) => setLeg(+e.target.value)}>
+            {res.legs.map((l, i) => <option key={i} value={i}>{names[l.from]} → {names[l.to]}</option>)}
+          </select>
+        </label>
+        <div className="legend"><span className="k act">{T.actualSpeed}</span><span className="k sug">{T.systemAdvice}</span><span className="k zone">{T.forbidden}</span></div>
+        <LegSpeedChart res={res} legIndex={Math.min(leg, res.legs.length - 1)} height={220} />
+      </section>
+
+      <section className="card">
+        <h2 className="with-info">{T.byStation}<InfoTip k="byStation" /></h2>
+        <p className="hint">{T.byStationHint}</p>
+        <ol className="legs">
+          {res.legs.map((l) => {
+            const extra = l.energy - l.refEnergy;
+            return (
+              <li key={l.from + l.to}>
+                <div className="leg-head">
+                  <span className="leg-name">{names[l.from]} → {names[l.to]}</span>
+                  <span className={`leg-diff ${extra > 0.5 ? "bad" : "good"}`}>{extra > 0.5 ? `+${fmt(extra, 1)}` : "✓"}</span>
+                </div>
+                <div className="leg-bars">
+                  <i className="act" style={{ width: `${(100 * l.energy) / maxLeg}%` }}><span>{fmt(l.energy, 1)}</span></i>
+                  <i className="ref" style={{ width: `${(100 * l.refEnergy) / maxLeg}%` }}><span>{fmt(l.refEnergy, 1)}</span></i>
+                </div>
+                <div className="leg-meta">
+                  {clock(l.depActual, false)} → {clock(l.arrActual)} · {l.arrDelay > 15 ? T.sLate(l.arrDelay) : l.arrDelay < -15 ? T.sEarly(-l.arrDelay) : T.onTime}
+                  {!l.feasible && <span className="warn"> · {T.infeasible(mmss(l.schedRun), mmss(l.minRun))}</span>}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+
+      <section className="card">
+        <h2 className="with-info">{T.deviationsTitle}<InfoTip k="deviations" /></h2>
+        {res.deviations.length === 0 ? <p className="hint">{T.noDeviations}</p> : (
+          <ul className="devs">
+            {[...res.deviations].sort((a, b) => Math.abs(b.extraEnergy) - Math.abs(a.extraEnergy)).map((d, i) => (
+              <li key={i} className={d.direction}>
+                <b>{d.direction === "faster" ? T.faster : T.slower} {fmt(Math.abs(d.meanDelta), 0)} {T.kmh}</b>
+                <span>{d.leg} · km {fmt(Math.min(d.kmStart, d.kmEnd), 1)}–{fmt(Math.max(d.kmStart, d.kmEnd), 1)} · {fmt(d.length, 0)} m</span>
+                <em>{d.extraEnergy >= 0 ? "+" : ""}{fmt(d.extraEnergy, 1)} {T.kwh}</em>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <p className="foot-note">{T.footNote(fmt(S.maxSpeed, 0), S.overspeedSeconds, S.replans, fmt(S.massT, 0))}</p>
+    </div>
+  );
+}

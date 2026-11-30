@@ -1,0 +1,24 @@
+trip_id,from,to,dep_actual,arr_actual,arr_sched,arr_delay_s,run_time_s,energy_kwh,das_energy_kwh,saving_potential_kwh,deviation_sections,report_uz
+down_0625_ER9E_das_perfect,XJK,QRQ,06:25:00,06:32:56,06:32:55,1,476,24.38,24.38,0.0,0,Xo'jakent → Qoronqul: 24.4 kVt·soat sarflandi (tavsiya rejimida 24.4 kVt·soat).
+down_0625_ER9E_das_perfect,QRQ,K53,06:33:26,06:41:48,06:41:50,-2,502,25.61,25.61,0.0,0,Qoronqul → 53-km: 25.6 kVt·soat sarflandi (tavsiya rejimida 25.6 kVt·soat).
+down_0625_ER9E_das_perfect,K53,BST,06:42:20,06:46:44,06:46:40,4,264,15.65,15.65,0.0,0,53-km → Bo'stonliq: 15.6 kVt·soat sarflandi (tavsiya rejimida 15.6 kVt·soat).
+down_0625_ER9E_das_perfect,BST,GZK,06:47:14,06:50:29,06:50:25,4,195,13.03,13.03,0.0,0,Bo'stonliq → G'azalkent: 13.0 kVt·soat sarflandi (tavsiya rejimida 13.0 kVt·soat).
+down_0625_ER9E_das_perfect,GZK,BRJ,06:51:29,06:58:14,06:58:10,4,405,17.36,17.36,0.0,0,G'azalkent → Barraj: 17.4 kVt·soat sarflandi (tavsiya rejimida 17.4 kVt·soat).
+down_0625_ER9E_das_perfect,BRJ,ISK,06:59:14,07:03:17,07:03:15,2,243,17.62,17.62,0.0,0,Barraj → Iskandar: 17.6 kVt·soat sarflandi (tavsiya rejimida 17.6 kVt·soat).
+down_0625_ER9E_das_perfect,ISK,PRG,07:03:47,07:08:53,07:08:50,3,306,17.33,17.33,0.0,0,Iskandar → Parg'os: 17.3 kVt·soat sarflandi (tavsiya rejimida 17.3 kVt·soat).
+down_0625_ER9E_das_perfect,PRG,ARS,07:09:23,07:14:15,07:14:10,5,292,25.53,25.53,0.0,0,Parg'os → Aranchi (st.): 25.5 kVt·soat sarflandi (tavsiya rejimida 25.5 kVt·soat).
+down_0625_ER9E_das_perfect,ARS,ARH,07:15:15,07:19:07,07:18:55,12,232,37.36,37.36,0.0,0,Aranchi (st.) → Oronchi (o.p.): 37.4 kVt·soat sarflandi (tavsiya rejimida 37.4 kVt·soat).
+down_0625_ER9E_das_perfect,ARH,CHR,07:19:37,07:23:02,07:22:50,12,205,34.24,34.24,0.0,0,Oronchi (o.p.) → Chirchiq: 34.2 kVt·soat sarflandi (tavsiya rejimida 34.2 kVt·soat).
+down_0625_ER9E_das_perfect,CHR,NYZ,07:25:02,07:27:55,07:27:40,15,173,11.2,11.2,0.0,1,Chirchiq → Niyozbek: 11.2 kVt·soat sarflandi (tavsiya rejimida 11.2 kVt·soat). km 42.0–40.9: taklifdan o'rtacha 6 km/soat sekinroq.
+down_0625_ER9E_das_perfect,NYZ,BZS,07:28:25,07:33:06,07:32:55,11,281,17.77,17.77,0.0,2,Niyozbek → Bo'zsuv: 17.8 kVt·soat sarflandi (tavsiya rejimida 17.8 kVt·soat). km 40.6–40.1: taklifdan o'rtacha 6 km/soat sekinroq. km 39.3–38.5: taklifdan o'rtacha 7 km/soat sekinroq.
+down_0625_ER9E_das_perfect,BZS,PLQ,07:34:06,07:40:07,07:40:00,7,361,20.38,20.38,0.0,1,Bo'zsuv → Po'latquyuvchi: 20.4 kVt·soat sarflandi (tavsiya rejimida 20.4 kVt·soat). km 37.9–37.2: taklifdan o'rtacha 6 km/soat sekinroq.
+down_0625_ER9E_das_perfect,PLQ,BYQ,07:40:37,07:45:25,07:45:20,5,288,16.95,16.95,0.0,0,Po'latquyuvchi → Baytqo'rg'on (Oqqovoq): 17.0 kVt·soat sarflandi (tavsiya rejimida 17.0 kVt·soat).
+down_0625_ER9E_das_perfect,BYQ,QBR,07:46:25,07:55:00,07:54:55,5,515,30.99,30.99,0.0,2,Baytqo'rg'on (Oqqovoq) → Qibray: 31.0 kVt·soat sarflandi (tavsiya rejimida 31.0 kVt·soat). km 32.0–30.5: taklifdan o'rtacha 7 km/soat sekinroq. km 30.4–28.3: taklifdan o'rtacha 6 km/soat sekinroq.
+down_0625_ER9E_das_perfect,QBR,QDR,07:55:45,08:00:51,08:00:40,11,306,14.85,14.85,0.0,0,Qibray → Qodiriya: 14.9 kVt·soat sarflandi (tavsiya rejimida 14.9 kVt·soat).
+down_0625_ER9E_das_perfect,QDR,NRH,08:01:51,08:07:30,08:07:20,10,339,28.08,28.08,0.0,3,Qodiriya → Nurhayot (Yalang'och): 28.1 kVt·soat sarflandi (tavsiya rejimida 28.1 kVt·soat). km 22.7–21.6: taklifdan o'rtacha 6 km/soat sekinroq. km 21.5–21.1: taklifdan o'rtacha 6 km/soat sekinroq. km 21.0–19.7: taklifdan o'rtacha 6 km/soat sekinroq.
+down_0625_ER9E_das_perfect,NRH,FRZ,08:08:30,08:12:10,08:12:00,10,220,11.9,11.9,0.0,0,Nurhayot (Yalang'och) → Feruza: 11.9 kVt·soat sarflandi (tavsiya rejimida 11.9 kVt·soat).
+down_0625_ER9E_das_perfect,FRZ,SHB,08:12:40,08:17:52,08:17:40,12,312,12.79,12.79,0.0,0,Feruza → Shahriobod: 12.8 kVt·soat sarflandi (tavsiya rejimida 12.8 kVt·soat).
+down_0625_ER9E_das_perfect,SHB,SLR,08:18:22,08:25:00,08:25:50,-50,398,15.56,15.56,0.0,0,Shahriobod → Salor: 15.6 kVt·soat sarflandi (tavsiya rejimida 15.6 kVt·soat).
+down_0625_ER9E_das_perfect,SLR,TSH,08:26:50,08:40:46,08:41:15,-29,836,32.98,32.98,0.0,1,Salor → Toshkent-Shimoliy (Yo'lovchi): 33.0 kVt·soat sarflandi (tavsiya rejimida 33.0 kVt·soat). km 10.6–9.9: taklifdan o'rtacha 7 km/soat sekinroq.
+down_0625_ER9E_das_perfect,TSH,TQM,08:44:15,08:53:19,08:54:20,-61,544,21.41,21.41,0.0,0,Toshkent-Shimoliy (Yo'lovchi) → To'qimachi: 21.4 kVt·soat sarflandi (tavsiya rejimida 21.4 kVt·soat).
+down_0625_ER9E_das_perfect,TQM,TJN,08:55:20,09:01:47,09:01:50,-3,387,15.37,15.37,0.0,0,To'qimachi → Toshkent-Janubiy: 15.4 kVt·soat sarflandi (tavsiya rejimida 15.4 kVt·soat).

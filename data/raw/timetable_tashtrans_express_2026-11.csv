@@ -1,0 +1,19 @@
+direction,stop_seq,station_id,station_name_ru,dep_1,dep_2
+# Source: tashtrans.uz, "Детальное расписание пригородного электропоезда Ташкент - Чиноркент (экспресс) (Актуальность: 11.2026)", image tashtrans_timetable_express_2026-11.jpg, transcribed by hand.
+# The express runs on to Chinorkent (оп. Чиноркент, beyond Xo'jakent); our scope ends at Xo'jakent, so the up runs end there
+# (published Xo'jakent time used as arrival) and the down runs start there (Chinorkent 10:53 / 14:19 not used).
+# Source note: intermediate-station times may deviate by up to 2 minutes.
+up,1,TJN,ст. Южный вокзал,08:47,12:15
+up,2,TSH,ст. Северный вокзал,08:55,12:36
+up,3,SLR,ст. Салар,09:16,12:44
+up,4,QBR,оп. Кибрай,09:32,12:51
+up,5,CHR,ст. Чирчик,09:51,13:11
+up,6,GZK,оп. Газалкент,10:07,13:27
+up,7,XJK,ст. Ходжикент,10:21,13:41
+down,1,XJK,ст. Ходжикент,11:00,14:31
+down,2,GZK,оп. Газалкент,11:19,14:45
+down,3,CHR,ст. Чирчик,11:33,15:01
+down,4,QBR,оп. Кибрай,11:50,15:17
+down,5,SLR,ст. Салар,12:08,15:36
+down,6,TSH,ст. Северный вокзал,12:16,15:44
+down,7,TJN,ст. Южный вокзал,12:32,15:52

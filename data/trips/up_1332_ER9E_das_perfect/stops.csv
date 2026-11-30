@@ -1,0 +1,24 @@
+trip_id,from,to,dep_actual,arr_actual,arr_sched,arr_delay_s,run_time_s,energy_kwh,das_energy_kwh,saving_potential_kwh,deviation_sections,report_uz
+up_1332_ER9E_das_perfect,TJN,TQM,13:32:00,13:36:31,13:36:50,-19,271,18.58,18.58,0.0,0,Toshkent-Janubiy → To'qimachi: 18.6 kVt·soat sarflandi (tavsiya rejimida 18.6 kVt·soat).
+up_1332_ER9E_das_perfect,TQM,TSH,13:37:50,13:45:24,13:45:30,-6,454,47.66,47.66,0.0,0,To'qimachi → Toshkent-Shimoliy (Yo'lovchi): 47.7 kVt·soat sarflandi (tavsiya rejimida 47.7 kVt·soat).
+up_1332_ER9E_das_perfect,TSH,SLR,13:48:30,13:58:49,13:59:00,-11,619,55.57,55.57,0.0,0,Toshkent-Shimoliy (Yo'lovchi) → Salor: 55.6 kVt·soat sarflandi (tavsiya rejimida 55.6 kVt·soat).
+up_1332_ER9E_das_perfect,SLR,SHB,14:00:00,14:07:06,14:07:15,-9,426,50.67,50.67,0.0,0,Salor → Shahriobod: 50.7 kVt·soat sarflandi (tavsiya rejimida 50.7 kVt·soat).
+up_1332_ER9E_das_perfect,SHB,FRZ,14:07:45,14:12:40,14:12:40,0,295,42.3,42.3,0.0,0,Shahriobod → Feruza: 42.3 kVt·soat sarflandi (tavsiya rejimida 42.3 kVt·soat).
+up_1332_ER9E_das_perfect,FRZ,NRH,14:13:10,14:16:34,14:16:35,-1,204,26.48,26.48,0.0,0,Feruza → Nurhayot (Yalang'och): 26.5 kVt·soat sarflandi (tavsiya rejimida 26.5 kVt·soat).
+up_1332_ER9E_das_perfect,NRH,QDR,14:17:35,14:23:01,14:23:00,1,326,32.22,32.22,0.0,0,Nurhayot (Yalang'och) → Qodiriya: 32.2 kVt·soat sarflandi (tavsiya rejimida 32.2 kVt·soat).
+up_1332_ER9E_das_perfect,QDR,QBR,14:24:01,14:28:46,14:28:45,1,285,39.45,39.45,0.0,0,Qodiriya → Qibray: 39.5 kVt·soat sarflandi (tavsiya rejimida 39.5 kVt·soat).
+up_1332_ER9E_das_perfect,QBR,BYQ,14:29:31,14:37:28,14:37:30,-2,477,48.8,48.8,0.0,0,Qibray → Baytqo'rg'on (Oqqovoq): 48.8 kVt·soat sarflandi (tavsiya rejimida 48.8 kVt·soat).
+up_1332_ER9E_das_perfect,BYQ,PLQ,14:38:30,14:43:07,14:43:00,7,277,32.61,32.61,0.0,0,Baytqo'rg'on (Oqqovoq) → Po'latquyuvchi: 32.6 kVt·soat sarflandi (tavsiya rejimida 32.6 kVt·soat).
+up_1332_ER9E_das_perfect,PLQ,BZS,14:43:37,14:49:09,14:49:10,-1,332,33.88,33.88,0.0,0,Po'latquyuvchi → Bo'zsuv: 33.9 kVt·soat sarflandi (tavsiya rejimida 33.9 kVt·soat).
+up_1332_ER9E_das_perfect,BZS,NYZ,14:50:10,14:54:41,14:54:40,1,271,32.74,32.74,0.0,0,Bo'zsuv → Niyozbek: 32.7 kVt·soat sarflandi (tavsiya rejimida 32.7 kVt·soat).
+up_1332_ER9E_das_perfect,NYZ,CHR,14:55:11,14:57:57,14:57:55,2,166,19.79,19.79,0.0,0,Niyozbek → Chirchiq: 19.8 kVt·soat sarflandi (tavsiya rejimida 19.8 kVt·soat).
+up_1332_ER9E_das_perfect,CHR,ARH,14:59:57,15:03:25,15:03:20,5,208,54.15,54.15,0.0,0,Chirchiq → Oronchi (o.p.): 54.2 kVt·soat sarflandi (tavsiya rejimida 54.2 kVt·soat).
+up_1332_ER9E_das_perfect,ARH,ARS,15:03:55,15:07:40,15:07:35,5,225,66.53,66.53,0.0,0,Oronchi (o.p.) → Aranchi (st.): 66.5 kVt·soat sarflandi (tavsiya rejimida 66.5 kVt·soat).
+up_1332_ER9E_das_perfect,ARS,PRG,15:08:40,15:13:19,15:13:15,4,279,47.61,47.61,0.0,0,Aranchi (st.) → Parg'os: 47.6 kVt·soat sarflandi (tavsiya rejimida 47.6 kVt·soat).
+up_1332_ER9E_das_perfect,PRG,ISK,15:13:49,15:18:51,15:18:50,1,302,33.53,33.53,0.0,0,Parg'os → Iskandar: 33.5 kVt·soat sarflandi (tavsiya rejimida 33.5 kVt·soat).
+up_1332_ER9E_das_perfect,ISK,BRJ,15:19:21,15:23:27,15:23:25,2,246,19.13,19.13,0.0,0,Iskandar → Barraj: 19.1 kVt·soat sarflandi (tavsiya rejimida 19.1 kVt·soat).
+up_1332_ER9E_das_perfect,BRJ,GZK,15:24:27,15:31:14,15:31:10,4,407,49.4,49.4,0.0,0,Barraj → G'azalkent: 49.4 kVt·soat sarflandi (tavsiya rejimida 49.4 kVt·soat).
+up_1332_ER9E_das_perfect,GZK,BST,15:32:14,15:35:27,15:35:25,2,193,30.34,30.34,0.0,0,G'azalkent → Bo'stonliq: 30.3 kVt·soat sarflandi (tavsiya rejimida 30.3 kVt·soat).
+up_1332_ER9E_das_perfect,BST,K53,15:35:57,15:40:17,15:40:15,2,260,33.72,33.72,0.0,0,Bo'stonliq → 53-km: 33.7 kVt·soat sarflandi (tavsiya rejimida 33.7 kVt·soat).
+up_1332_ER9E_das_perfect,K53,QRQ,15:40:47,15:49:13,15:49:10,3,506,54.31,54.31,0.0,0,53-km → Qoronqul: 54.3 kVt·soat sarflandi (tavsiya rejimida 54.3 kVt·soat).
+up_1332_ER9E_das_perfect,QRQ,XJK,15:49:43,15:57:37,15:57:35,2,474,48.47,48.47,0.0,0,Qoronqul → Xo'jakent: 48.5 kVt·soat sarflandi (tavsiya rejimida 48.5 kVt·soat).

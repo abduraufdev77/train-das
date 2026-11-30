@@ -1,0 +1,10 @@
+[out:json][timeout:120];
+(
+  way["railway"~"rail|construction|disused"](41.20,69.18,41.66,69.98);
+  node["railway"~"station|halt|stop|level_crossing|crossing|switch|signal|milestone|platform"](41.20,69.18,41.66,69.98);
+  node["public_transport"="stop_position"]["train"="yes"](41.20,69.18,41.66,69.98);
+  way["railway"="platform"](41.20,69.18,41.66,69.98);
+  relation["route"="train"](41.20,69.18,41.66,69.98);
+  relation["route"="railway"](41.20,69.18,41.66,69.98);
+);
+out body geom;

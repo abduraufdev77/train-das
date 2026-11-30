@@ -1,0 +1,31 @@
+# Dependencies and build output
+node_modules/
+web/dist/
+dist-ssr/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Local snapshots and archives (kept on disk, not in the repo)
+backups/
+*.zip
+
+# Secrets and local settings
+.env
+.env.*
+*.local
+.claude/settings.local.json
+
+# Logs
+logs/
+*.log
+
+# Editors and OS
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.sw?

@@ -1,0 +1,24 @@
+trip_id,from,to,dep_actual,arr_actual,arr_sched,arr_delay_s,run_time_s,energy_kwh,das_energy_kwh,saving_potential_kwh,deviation_sections,report_uz
+up_1650_ER9E_das_perfect,TJN,TQM,16:50:00,16:53:47,16:53:45,2,227,19.05,19.05,0.0,0,Toshkent-Janubiy → To'qimachi: 19.0 kVt·soat sarflandi (tavsiya rejimida 19.0 kVt·soat).
+up_1650_ER9E_das_perfect,TQM,TSH,16:54:47,17:00:51,17:00:45,6,364,51.55,51.55,0.0,0,To'qimachi → Toshkent-Shimoliy (Yo'lovchi): 51.6 kVt·soat sarflandi (tavsiya rejimida 51.6 kVt·soat).
+up_1650_ER9E_das_perfect,TSH,SLR,17:03:51,17:11:59,17:12:00,-1,488,57.04,57.04,0.0,0,Toshkent-Shimoliy (Yo'lovchi) → Salor: 57.0 kVt·soat sarflandi (tavsiya rejimida 57.0 kVt·soat).
+up_1650_ER9E_das_perfect,SLR,SHB,17:13:00,17:19:46,17:19:55,-9,406,54.41,54.41,0.0,0,Salor → Shahriobod: 54.4 kVt·soat sarflandi (tavsiya rejimida 54.4 kVt·soat).
+up_1650_ER9E_das_perfect,SHB,FRZ,17:20:25,17:25:05,17:25:10,-5,280,45.61,45.61,0.0,0,Shahriobod → Feruza: 45.6 kVt·soat sarflandi (tavsiya rejimida 45.6 kVt·soat).
+up_1650_ER9E_das_perfect,FRZ,NRH,17:25:40,17:29:02,17:29:00,2,202,28.51,28.51,0.0,0,Feruza → Nurhayot (Yalang'och): 28.5 kVt·soat sarflandi (tavsiya rejimida 28.5 kVt·soat).
+up_1650_ER9E_das_perfect,NRH,QDR,17:30:02,17:35:17,17:35:15,2,315,34.75,34.75,0.0,0,Nurhayot (Yalang'och) → Qodiriya: 34.8 kVt·soat sarflandi (tavsiya rejimida 34.8 kVt·soat).
+up_1650_ER9E_das_perfect,QDR,QBR,17:36:17,17:40:54,17:40:50,4,277,42.53,42.53,0.0,0,Qodiriya → Qibray: 42.5 kVt·soat sarflandi (tavsiya rejimida 42.5 kVt·soat).
+up_1650_ER9E_das_perfect,QBR,BYQ,17:41:39,17:49:18,17:49:15,3,459,52.79,52.79,0.0,0,Qibray → Baytqo'rg'on (Oqqovoq): 52.8 kVt·soat sarflandi (tavsiya rejimida 52.8 kVt·soat).
+up_1650_ER9E_das_perfect,BYQ,PLQ,17:50:18,17:54:34,17:54:35,-1,256,36.37,36.37,0.0,1,Baytqo'rg'on (Oqqovoq) → Po'latquyuvchi: 36.4 kVt·soat sarflandi (tavsiya rejimida 36.4 kVt·soat). km 33.4–34.1: taklifdan o'rtacha 6 km/soat sekinroq.
+up_1650_ER9E_das_perfect,PLQ,BZS,17:55:05,18:00:30,18:00:30,0,325,36.66,36.66,0.0,0,Po'latquyuvchi → Bo'zsuv: 36.7 kVt·soat sarflandi (tavsiya rejimida 36.7 kVt·soat).
+up_1650_ER9E_das_perfect,BZS,NYZ,18:01:30,18:05:54,18:05:50,4,264,35.52,35.52,0.0,0,Bo'zsuv → Niyozbek: 35.5 kVt·soat sarflandi (tavsiya rejimida 35.5 kVt·soat).
+up_1650_ER9E_das_perfect,NYZ,CHR,18:06:24,18:09:02,18:09:00,2,158,22.05,22.05,0.0,0,Niyozbek → Chirchiq: 22.1 kVt·soat sarflandi (tavsiya rejimida 22.1 kVt·soat).
+up_1650_ER9E_das_perfect,CHR,ARH,18:11:02,18:14:34,18:14:30,4,212,55.0,55.0,0.0,0,Chirchiq → Oronchi (o.p.): 55.0 kVt·soat sarflandi (tavsiya rejimida 55.0 kVt·soat).
+up_1650_ER9E_das_perfect,ARH,ARS,18:15:04,18:18:55,18:18:50,5,231,66.1,66.1,0.0,0,Oronchi (o.p.) → Aranchi (st.): 66.1 kVt·soat sarflandi (tavsiya rejimida 66.1 kVt·soat).
+up_1650_ER9E_das_perfect,ARS,PRG,18:19:55,18:24:38,18:24:35,3,283,46.17,46.17,0.0,0,Aranchi (st.) → Parg'os: 46.2 kVt·soat sarflandi (tavsiya rejimida 46.2 kVt·soat).
+up_1650_ER9E_das_perfect,PRG,ISK,18:25:08,18:30:12,18:30:10,2,304,36.21,36.21,0.0,0,Parg'os → Iskandar: 36.2 kVt·soat sarflandi (tavsiya rejimida 36.2 kVt·soat).
+up_1650_ER9E_das_perfect,ISK,BRJ,18:30:42,18:34:47,18:34:45,2,245,20.81,20.81,0.0,0,Iskandar → Barraj: 20.8 kVt·soat sarflandi (tavsiya rejimida 20.8 kVt·soat).
+up_1650_ER9E_das_perfect,BRJ,GZK,18:35:47,18:42:31,18:42:30,1,404,53.47,53.47,0.0,0,Barraj → G'azalkent: 53.5 kVt·soat sarflandi (tavsiya rejimida 53.5 kVt·soat).
+up_1650_ER9E_das_perfect,GZK,BST,18:43:31,18:46:51,18:46:50,1,200,30.82,30.82,0.0,0,G'azalkent → Bo'stonliq: 30.8 kVt·soat sarflandi (tavsiya rejimida 30.8 kVt·soat).
+up_1650_ER9E_das_perfect,BST,K53,18:47:21,18:51:41,18:51:40,1,260,36.73,36.73,0.0,0,Bo'stonliq → 53-km: 36.7 kVt·soat sarflandi (tavsiya rejimida 36.7 kVt·soat).
+up_1650_ER9E_das_perfect,K53,QRQ,18:52:11,19:00:35,19:00:35,0,504,59.05,59.05,0.0,0,53-km → Qoronqul: 59.0 kVt·soat sarflandi (tavsiya rejimida 59.0 kVt·soat).
+up_1650_ER9E_das_perfect,QRQ,XJK,19:01:05,19:09:01,19:09:00,1,476,52.17,52.17,0.0,0,Qoronqul → Xo'jakent: 52.2 kVt·soat sarflandi (tavsiya rejimida 52.2 kVt·soat).

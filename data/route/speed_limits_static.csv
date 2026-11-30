@@ -1,0 +1,9 @@
+km_start,km_end,limit_kmh,reason
+0.0,3.05,40,RL dataset (speed_plan_50m)
+3.05,6.95,70,RL dataset (speed_plan_50m)
+6.95,10.65,40,RL dataset (speed_plan_50m)
+10.65,20.45,60,RL dataset (speed_plan_50m)
+20.45,33.25,80,RL dataset (speed_plan_50m)
+33.25,39.15,60,RL dataset (speed_plan_50m)
+39.15,50.45,80,RL dataset (speed_plan_50m)
+50.45,74.89,40,RL dataset (speed_plan_50m)

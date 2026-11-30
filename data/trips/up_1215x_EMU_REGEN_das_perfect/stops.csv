@@ -1,0 +1,7 @@
+trip_id,from,to,dep_actual,arr_actual,arr_sched,arr_delay_s,run_time_s,energy_kwh,das_energy_kwh,saving_potential_kwh,deviation_sections,report_uz
+up_1215x_EMU_REGEN_das_perfect,TJN,TSH,12:15:00,12:27:59,12:28:20,-21,779,66.63,66.63,0.0,0,Toshkent-Janubiy → Toshkent-Shimoliy (Yo'lovchi): 66.6 kVt·soat sarflandi (tavsiya rejimida 66.6 kVt·soat).
+up_1215x_EMU_REGEN_das_perfect,TSH,SLR,12:31:20,12:42:35,12:43:00,-25,675,57.74,57.74,0.0,0,Toshkent-Shimoliy (Yo'lovchi) → Salor: 57.7 kVt·soat sarflandi (tavsiya rejimida 57.7 kVt·soat).
+up_1215x_EMU_REGEN_das_perfect,SLR,QBR,12:44:00,12:59:49,12:59:45,4,949,158.43,158.43,0.0,0,Salor → Qibray: 158.4 kVt·soat sarflandi (tavsiya rejimida 158.4 kVt·soat).
+up_1215x_EMU_REGEN_das_perfect,QBR,CHR,13:00:34,13:15:53,13:15:50,3,919,143.5,143.5,0.0,0,Qibray → Chirchiq: 143.5 kVt·soat sarflandi (tavsiya rejimida 143.5 kVt·soat).
+up_1215x_EMU_REGEN_das_perfect,CHR,GZK,13:17:53,13:43:16,13:43:15,1,1523,189.81,189.81,0.0,0,Chirchiq → G'azalkent: 189.8 kVt·soat sarflandi (tavsiya rejimida 189.8 kVt·soat).
+up_1215x_EMU_REGEN_das_perfect,GZK,XJK,13:44:16,14:07:15,14:07:10,5,1379,147.66,147.66,0.0,0,G'azalkent → Xo'jakent: 147.7 kVt·soat sarflandi (tavsiya rejimida 147.7 kVt·soat).

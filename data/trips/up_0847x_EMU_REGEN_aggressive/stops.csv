@@ -1,0 +1,7 @@
+trip_id,from,to,dep_actual,arr_actual,arr_sched,arr_delay_s,run_time_s,energy_kwh,das_energy_kwh,saving_potential_kwh,deviation_sections,report_uz
+up_0847x_EMU_REGEN_aggressive,TJN,TSH,08:47:00,08:54:53,09:00:20,-327,473,56.86,44.75,12.12,0,Toshkent-Janubiy → Toshkent-Shimoliy (Yo'lovchi): 56.9 kVt·soat sarflandi (tavsiya rejimida 44.7 kVt·soat).
+up_0847x_EMU_REGEN_aggressive,TSH,SLR,09:03:20,09:10:12,09:15:00,-288,412,49.82,38.87,10.95,0,Toshkent-Shimoliy (Yo'lovchi) → Salor: 49.8 kVt·soat sarflandi (tavsiya rejimida 38.9 kVt·soat).
+up_0847x_EMU_REGEN_aggressive,SLR,QBR,09:16:00,09:30:49,09:32:20,-91,889,156.47,143.07,13.4,2,Salor → Qibray: 156.5 kVt·soat sarflandi (tavsiya rejimida 143.1 kVt·soat). km 24.1–24.4: taklifdan o'rtacha 6 km/soat tezroq. km 24.7–25.0: taklifdan o'rtacha 7 km/soat tezroq.
+up_0847x_EMU_REGEN_aggressive,QBR,CHR,09:33:05,09:47:32,09:49:00,-88,867,141.45,126.15,15.3,3,Qibray → Chirchiq: 141.5 kVt·soat sarflandi (tavsiya rejimida 126.2 kVt·soat). km 26.5–30.4: taklifdan o'rtacha 8 km/soat tezroq. km 39.9–40.2: taklifdan o'rtacha 7 km/soat tezroq. km 40.5–40.9: taklifdan o'rtacha 7 km/soat tezroq.
+up_0847x_EMU_REGEN_aggressive,CHR,GZK,09:51:00,10:14:33,10:16:25,-112,1413,172.59,164.61,7.98,0,Chirchiq → G'azalkent: 172.6 kVt·soat sarflandi (tavsiya rejimida 164.6 kVt·soat).
+up_0847x_EMU_REGEN_aggressive,GZK,XJK,10:17:25,10:38:33,10:40:25,-112,1268,126.16,122.95,3.21,0,G'azalkent → Xo'jakent: 126.2 kVt·soat sarflandi (tavsiya rejimida 123.0 kVt·soat).
