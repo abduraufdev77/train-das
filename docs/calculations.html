@@ -1,0 +1,462 @@
+<title>train-das calculations</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Saira+Condensed:wght@600;700&display=swap">
+<style>
+/* Layout: one reading column that follows the order of the calculation (track → physics → plan → live advice → screen → report);
+   charts span the column; the app's own colours: teal brand, amber = advice, red = limit/excess. */
+:root {
+  --bg: #f2f5f4; --surface: #ffffff; --ink: #14201c; --muted: #5f6e68; --line: #dfe6e3; --soft: #e9efed;
+  --brand: #0f3b34; --teal: #0f7a6c; --amber: #f2a516; --amber-soft: #fdf1d8; --amber-ink: #6b4500;
+  --red: #d23a30; --red-soft: #fdecea; --blue: #2e6bb0; --blue-soft: #eaf1fa; --green: #1f9d57; --green-soft: #e3f4ea;
+  --f-ui: "Golos Text", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-num: "Saira Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e1513; --surface: #16211e; --ink: #e5eeea; --muted: #94a59f; --line: #26342f; --soft: #1d2a26;
+  --brand: #8fd6c8; --teal: #46b8a5; --amber: #f2b33d; --amber-soft: #3a2f15; --amber-ink: #f6d48e;
+  --red: #f0706a; --red-soft: #3b1f1d; --blue: #7aa9e0; --blue-soft: #1b2738; --green: #55c98a; --green-soft: #17301f;
+  color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0e1513; --surface: #16211e; --ink: #e5eeea; --muted: #94a59f; --line: #26342f; --soft: #1d2a26;
+  --brand: #8fd6c8; --teal: #46b8a5; --amber: #f2b33d; --amber-soft: #3a2f15; --amber-ink: #f6d48e;
+  --red: #f0706a; --red-soft: #3b1f1d; --blue: #7aa9e0; --blue-soft: #1b2738; --green: #55c98a; --green-soft: #17301f;
+  color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-ui); font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 760px; margin: 0 auto; padding-block: 40px 72px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { text-wrap: balance; line-height: 1.2; margin: 0; }
+h1 { font-size: clamp(30px, 6vw, 44px); font-weight: 700; letter-spacing: -0.01em; color: var(--brand); }
+h2 { font-size: 24px; font-weight: 700; }
+h3 { font-size: 17px; font-weight: 600; }
+p { margin: 0; }
+.num { font-family: var(--f-num); font-variant-numeric: tabular-nums; }
+.eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--teal); }
+.lead { font-size: 18px; color: var(--muted); max-width: 62ch; }
+section { display: grid; gap: 16px; padding-top: 44px; margin-top: 44px; border-top: 1px solid var(--line); }
+.stack { display: grid; gap: 12px; }
+.prose { display: grid; gap: 12px; max-width: 66ch; }
+p.prose { display: block; }  /* a paragraph keeps its inline bold text in one flow */
+.muted { color: var(--muted); }
+b { font-weight: 600; }
+
+/* hero: the same leg driven two ways */
+.hero { display: grid; gap: 18px; }
+.duel { display: grid; gap: 10px; background: var(--surface); border-radius: 18px; padding: 18px; border: 1px solid var(--line); }
+.duel-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
+.duel-row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 6px 14px; align-items: center; }
+.duel-name { font-weight: 600; font-size: 15px; line-height: 1.25; }
+.duel-name small { display: block; font-weight: 400; color: var(--muted); font-size: 12.5px; }
+.bars { display: grid; gap: 5px; min-width: 0; }
+.bar { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.bar i { display: block; height: 14px; border-radius: 4px; flex: none; }
+.bar b { font-family: var(--f-num); font-size: 19px; color: var(--ink); font-weight: 700; }
+.i-time { background: var(--line); }
+.i-fast { background: var(--red); }
+.i-das { background: var(--amber); }
+.duel-foot { font-size: 14px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; }
+
+/* pipeline: the order the calculation really runs in */
+.flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; list-style: none; padding: 0; margin: 0; counter-reset: f; }
+.flow li { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 13.5px; line-height: 1.35; counter-increment: f; }
+.flow li::before { content: counter(f); display: block; font-family: var(--f-num); font-size: 22px; font-weight: 700; color: var(--teal); line-height: 1; margin-bottom: 4px; }
+.flow b { display: block; font-size: 14.5px; margin-bottom: 2px; }
+.flow a { color: inherit; text-decoration: none; display: block; }
+.flow a:hover b { color: var(--teal); }
+@media (max-width: 640px) { .flow { grid-template-columns: 1fr 1fr; } .flow li:last-child { grid-column: 1 / -1; } }
+
+/* formulas and data */
+.formula { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; font-size: 15.5px; overflow-x: auto; }
+.formula div { white-space: nowrap; }
+.formula .c { color: var(--muted); font-size: 13.5px; }
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); background: var(--soft); }
+tr:last-child td { border-bottom: 0; }
+td.n, th.n { text-align: right; font-family: var(--f-num); font-size: 17px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+th.n { font-family: var(--f-ui); font-size: 12px; }
+tr.hl td { background: var(--amber-soft); }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+.fact { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 13.5px; color: var(--muted); line-height: 1.35; }
+.fact b { display: block; font-family: var(--f-num); font-size: 24px; color: var(--ink); font-weight: 700; line-height: 1.15; }
+
+/* charts */
+figure { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px 14px 12px; display: grid; gap: 10px; }
+figcaption { font-size: 14px; color: var(--muted); }
+.chart { width: 100%; min-height: 200px; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 16px; height: 4px; border-radius: 2px; display: inline-block; }
+.legend i.dash { background: repeating-linear-gradient(90deg, var(--muted) 0 4px, transparent 4px 7px); height: 2px; }
+.ax { stroke: var(--line); stroke-width: 1; }
+.axt { fill: var(--muted); font: 11.5px var(--f-ui); }
+.axn { fill: var(--muted); font: 600 12.5px var(--f-num); }
+.lab { font: 600 12.5px var(--f-ui); }
+
+/* phases strip */
+.phases { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ph { border-radius: 12px; padding: 10px 12px; font-size: 13.5px; line-height: 1.4; border: 1px solid var(--line); background: var(--surface); }
+.ph b { display: block; font-size: 14.5px; margin-bottom: 3px; }
+.ph::before { content: ""; display: block; height: 4px; border-radius: 2px; margin-bottom: 8px; background: var(--c); }
+@media (max-width: 640px) { .phases { grid-template-columns: 1fr 1fr; } }
+
+/* the driver's screen states */
+.tones { display: grid; gap: 8px; }
+.tone { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; align-items: start; border-radius: 12px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); font-size: 14.5px; }
+.tone .chip { font-weight: 600; font-size: 13.5px; border-radius: 8px; padding: 3px 8px; justify-self: start; }
+.t-ok .chip { background: var(--green-soft); color: var(--green); }
+.t-fast .chip { background: var(--red-soft); color: var(--red); }
+.t-slow .chip { background: var(--blue-soft); color: var(--blue); }
+.t-alarm .chip { background: var(--red); color: #fff; }
+.t-stop .chip { background: var(--soft); color: var(--muted); }
+@media (max-width: 520px) { .tone { grid-template-columns: 1fr; gap: 4px; } }
+
+.panel { display: grid; gap: 10px; }
+.item { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+.item:first-child { border-top: 0; padding-top: 0; }
+.item h3 { font-size: 15.5px; }
+.item p { font-size: 15px; }
+.item code, .formula code { font-family: var(--f-ui); font-weight: 600; color: var(--teal); }
+@media (max-width: 560px) { .item { grid-template-columns: 1fr; gap: 4px; } }
+
+.note { border-left: 4px solid var(--amber); background: var(--amber-soft); padding: 12px 14px; border-radius: 0 12px 12px 0; font-size: 15px; }
+.note.warn { border-color: var(--red); background: var(--red-soft); }
+a { color: var(--teal); }
+:focus-visible { outline: 2.5px solid var(--amber); outline-offset: 2px; }
+.foot { margin-top: 48px; font-size: 13.5px; color: var(--muted); }
+</style>
+
+<main class="wrap">
+  <header class="hero">
+    <span class="eyebrow">train-das · Toshkent-Janubiy → Xo'jakent</span>
+    <h1>How the advised speed and the energy are calculated</h1>
+    <p class="lead">The simulator advises the driver how fast to go, then scores the trip against a driver who follows that advice exactly. The advice comes from the RL model by default, or from the built-in planner. This page walks through both, on one real leg.</p>
+    <div class="duel" id="duel" aria-label="One leg driven two ways"></div>
+    <ol class="flow" aria-label="Order of the calculation">
+      <li><a href="#track"><b>Track</b>grades, curves, limits</a></li>
+      <li><a href="#physics"><b>Physics</b>forces and power use</a></li>
+      <li><a href="#planner"><b>Planner</b>cheapest way through each leg</a></li>
+      <li><a href="#advice"><b>Advice</b>RL model, stops by the system</a></li>
+      <li><a href="#screen"><b>Screen and report</b>time, energy, excess</a></li>
+    </ol>
+  </header>
+
+  <section id="track">
+    <span class="eyebrow">1 · Track</span>
+    <h2>The line is described every 10 metres</h2>
+    <div class="prose">
+      <p>The route is 74.89 km with 24 stations (tashtrans.uz timetable, 11.2026). Station distances and speed limits come from the RL dataset (<code>speed_plan_50m</code>). For every 10 m the model keeps:</p>
+      <ul>
+        <li>elevation and gradient (‰);</li>
+        <li>curve radius;</li>
+        <li>the speed limit at that spot.</li>
+      </ul>
+      <p>The geometry is from OpenStreetMap, stretched between stations to match the RL distances. Elevation is from SRTM. The limits:</p>
+    </div>
+    <div class="tbl"><table>
+      <thead><tr><th>km</th><th class="n">Limit, km/h</th></tr></thead>
+      <tbody>
+        <tr><td>0.00 – 3.05</td><td class="n">40</td></tr>
+        <tr><td>3.05 – 6.95</td><td class="n">70</td></tr>
+        <tr><td>6.95 – 10.65</td><td class="n">40</td></tr>
+        <tr><td>10.65 – 20.45</td><td class="n">60</td></tr>
+        <tr><td>20.45 – 33.25</td><td class="n">80</td></tr>
+        <tr><td>33.25 – 39.15</td><td class="n">60</td></tr>
+        <tr><td>39.15 – 50.45</td><td class="n">80</td></tr>
+        <tr><td>50.45 – 74.89</td><td class="n">40</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">A limit starts when the head of the train enters the zone and holds until the tail (121 m) has left it. The built-in planner keeps a 3 km/h margin below the limit.</p>
+  </section>
+
+  <section id="physics">
+    <span class="eyebrow">2 · Physics</span>
+    <h2>Four forces act on the train</h2>
+    <p class="prose">Every second (in 4 sub-steps) the train's speed and position are updated with:</p>
+    <div class="formula">
+      <div>m<sub>eff</sub> · a = <code>F<sub>traction</sub></code> − F<sub>brake</sub> − R(v) − G</div>
+      <div class="c">F<sub>traction</sub> ≤ min(215 kN, 2400 kW ÷ v): force-limited up to 40 km/h, power-limited above</div>
+      <div class="c">R(v) = (1.1 + 0.011·V + 0.00018·V² + 700 ÷ R<sub>curve</sub>) · weight ÷ 1000</div>
+      <div class="c">G = gradient‰ · weight ÷ 1000 (resists on a climb, helps on a descent)</div>
+    </div>
+    <p class="prose">Example: an ER9E, 6 cars, 400 passengers weighs 311 t. With its spinning wheels and motors it accelerates like 334 t.</p>
+    <div class="facts">
+      <div class="fact"><b>7.3 kN</b>air and wheel resistance at 60 km/h</div>
+      <div class="fact"><b>30.5 kN</b>extra force on a 10 ‰ climb</div>
+      <div class="fact"><b>2.5 → 12.7</b>kWh/km on level track and on a 10 ‰ climb, at 60 km/h</div>
+      <div class="fact"><b>10.8 kWh</b>kinetic energy at 55 km/h; braking turns it into heat</div>
+    </div>
+    <h3>Where the power goes</h3>
+    <div class="formula">
+      <div><code>Motors</code> = Σ F<sub>traction</sub> · Δs ÷ 0.83 <span class="c">(0.83 = share of the catenary power that reaches the wheels)</span></div>
+      <div><code>Auxiliary</code> = P<sub>aux</sub> · time <span class="c">(ER9E: spring 90, autumn 100, winter 140, summer 150 kW)</span></div>
+      <div><code>Regeneration</code> = power returned to the line when braking <span class="c">(modern train only, 65 %)</span></div>
+      <div style="margin-top:6px"><code>Used</code> = Motors + Auxiliary − Regeneration</div>
+    </div>
+    <p class="prose">Heating, lighting and the compressor run even while the train stands. They draw 90–150 kWh per hour, depending only on time. With the same timetable this part is the same however the train is driven, so <b>excess is measured on motor energy only</b>.</p>
+  </section>
+
+  <section id="planner">
+    <span class="eyebrow">3 · Built-in planner</span>
+    <h2>A four-phase plan for every leg</h2>
+    <p class="prose">Optimal control theory (Pontryagin, Howlett) shows that with a fixed running time the cheapest way to drive always has four phases. Driver advisory systems build on this. The planner only chooses two things: <b>the speed to hold</b> and <b>where to switch the motors off</b>.</p>
+    <div class="phases">
+      <div class="ph" style="--c: var(--amber)"><b>Accelerate</b>Full power up to the chosen speed</div>
+      <div class="ph" style="--c: var(--teal)"><b>Hold</b>Keep that speed, lower it where a limit requires</div>
+      <div class="ph" style="--c: var(--blue)"><b>Coast</b>Motors off, the train runs on its own energy</div>
+      <div class="ph" style="--c: var(--red)"><b>Brake</b>Stop at the platform at 0.5 m/s²</div>
+    </div>
+    <figure>
+      <div class="chart" id="profile" role="img" aria-label="Planned speed for the example leg"></div>
+      <div class="legend">
+        <span><i style="background:var(--amber)"></i>Accelerate</span>
+        <span><i style="background:var(--teal)"></i>Hold</span>
+        <span><i style="background:var(--blue)"></i>Coast</span>
+        <span><i style="background:var(--red)"></i>Brake</span>
+        <span><i style="background:var(--red);opacity:.35;height:8px"></i>Speed limit</span>
+        <span><i class="dash"></i>Braking envelope</span>
+      </div>
+      <figcaption id="profile-cap"></figcaption>
+    </figure>
+
+    <h3>How the plan is chosen</h3>
+    <div class="prose">
+      <p><b>a) Braking envelope.</b> Working backwards from the end of the leg, the planner finds the highest speed allowed at every point: from there the train must still meet every later limit and stop at the platform, braking at 0.5 m/s². The dashed line in the chart is this envelope. The plan never goes above it.</p>
+      <p><b>b) Try every hold speed.</b> Hold speeds are tried from 20 km/h upwards in 1 km/h steps. For each, the switch-off point is found by bisection: the earliest point from which the train still arrives on time.</p>
+      <p><b>c) Least energy wins.</b> The motor energy of every option is computed and the lowest is chosen. One leg takes about 0.1 s.</p>
+    </div>
+    <figure>
+      <div class="chart" id="scan" role="img" aria-label="Motor energy for each hold speed"></div>
+      <figcaption id="scan-cap"></figcaption>
+    </figure>
+    <p class="note">Why coasting saves energy: at 55 km/h the train carries about 10.8 kWh of kinetic energy. Braking all the way into the station turns it into heat. Switching the motors off earlier spends the same energy on covering distance instead.</p>
+  </section>
+
+  <section id="timetable">
+    <span class="eyebrow">Timetable effect</span>
+    <h2>More time means slower advice</h2>
+    <p class="prose">The planner only goes as fast as the timetable needs. Change a departure time in Settings and the advice changes with it. For the same leg:</p>
+    <div class="tbl"><table>
+      <thead><tr><th>Time for the leg</th><th class="n">Hold speed</th><th class="n">Motors off at</th><th class="n">Motor energy</th></tr></thead>
+      <tbody id="sens"></tbody>
+    </table></div>
+    <p class="prose muted" id="sens-note"></p>
+  </section>
+
+  <section id="advice">
+    <span class="eyebrow">4 · Advice</span>
+    <h2>Model between stops, system at stops</h2>
+    <div class="prose">
+      <p><b>RL model (default).</b> The advised speed is the output of the trained ERL model (<code>result_50m.csv</code>, column <code>suggested_kmh</code>): the value of the 50 m row the train is on, unchanged, with no smoothing or caps. The model's drive/coast flag marks coasting sections; there the number is not a target, and rolling faster with the motors off is fine.</p>
+      <p><b>Stops are the system's job.</b> Stations open and close and dwell times change, so the model only drives between stops. Once the train has to start braking for the next stop (braking distance at 0.5 m/s² + 5 s + 50 m reaches the platform), the advice switches to the system's braking curve until the train stands. The dwell and the departure time are the system's too. After departure the model's number is shown again.</p>
+      <p><b>Built-in planner (optional).</b> When the train departs, the planner builds the plan for the whole leg. Every 5 s it compares the train's position, speed and time with the plan:</p>
+      <ul>
+        <li>the big number is the plan speed about 2 s ahead, never above the limit − 2 km/h;</li>
+        <li>if the train is more than 20 s behind or ahead, or its speed differs by more than 8 km/h, the plan is rebuilt from that point, with the same goal: arrive on time with the least energy. It is rebuilt at most once every 15 s and not in the last 300 m.</li>
+      </ul>
+      <p>The card shows no instructions. It states the advised speed and the gap to the current speed; the driver decides.</p>
+    </div>
+    <h3>Colour of the advice card</h3>
+    <div class="tones">
+      <div class="tone t-ok"><span class="chip">Green</span><span>Within ±3 km/h of the advice. In a coasting section: motors off and not far below the number.</span></div>
+      <div class="tone t-fast"><span class="chip">Red</span><span>More than 3 km/h faster, or in a coasting section faster with the motors on.</span></div>
+      <div class="tone t-slow"><span class="chip">Blue</span><span>More than 3 km/h slower (6 km/h in a coasting section). More acceleration will be needed later.</span></div>
+      <div class="tone t-alarm"><span class="chip">Solid red</span><span>Over the speed limit: shows by how much.</span></div>
+      <div class="tone t-stop"><span class="chip">Grey</span><span>At a station: time left until departure.</span></div>
+    </div>
+  </section>
+
+  <section id="screen">
+    <span class="eyebrow">5 · Screen</span>
+    <h2>Every number on the screen</h2>
+    <div class="panel">
+      <div class="item"><h3>Next stop</h3><p>The next station this service stops at and the distance to it along the track. Stations an express does not serve are skipped.</p></div>
+      <div class="item"><h3>Now · Departure · Time to departure</h3><p>The current time; the scheduled departure from the next stop (arrival at the last one); the time left until then. Once that time has passed it shows "Overdue" in red.</p></div>
+      <div class="item"><h3>Timetable status</h3><p><code>delay = time now − time the plan has the train at this spot</code>. Within ±15 s it is "on time"; more is "behind" (red) or "ahead" (blue). At a platform only lateness is shown, because an early train still departs on time.</p></div>
+      <div class="item"><h3>Energy used</h3><p>Power taken from the catenary since departure: motors + auxiliary − regeneration.</p></div>
+      <div class="item"><h3>With advice</h3><p>What a driver who follows the advice exactly would use on the same service. That second, reference trip is simulated in the background. Its <b>motor</b> energy up to this point plus your trip's own auxiliary energy gives the number.</p></div>
+      <div class="item"><h3>Excess / Saved</h3><p><code>Energy used − With advice</code>. The auxiliary part is the same on both sides, so the difference comes only from the motors. It does not change while the train stands; "Energy used" keeps rising slowly from the auxiliary systems, and the screen says so.</p></div>
+      <div class="item"><h3>Section report</h3><p>Shown at each stop: energy since the previous stop, the same with the advice, the difference, distance, running time and punctuality.</p></div>
+      <div class="item"><h3>Map cards</h3><p>Above every station: the scheduled departure and the distance to it. Stations already passed show the actual departure.</p></div>
+    </div>
+  </section>
+
+  <section id="report">
+    <span class="eyebrow">Report</span>
+    <h2>At the end of the trip</h2>
+    <div class="panel">
+      <div class="item"><h3>Saving potential</h3><p><code>Energy used − With advice</code>, and as a share of the energy used.</p></div>
+      <div class="item"><h3>Final station</h3><p>Arrival at the last station against the timetable. Within ±30 s counts as on time.</p></div>
+      <div class="item"><h3>Deviations</h3><p>Stretches of at least 300 m where the speed differed from the advice by more than 5 km/h (the last 150 m before a stop are ignored). Each shows the extra energy it cost. The report text names the four largest.</p></div>
+    </div>
+  </section>
+
+  <section id="drivers">
+    <span class="eyebrow">Simulator</span>
+    <h2>Driver models</h2>
+    <p class="prose">In the simulator a program drives the train, in one of four styles. The "With advice" number always comes from the first one.</p>
+    <div class="tbl"><table>
+      <thead><tr><th>Style</th><th>How it drives</th><th class="n">Excess, %<br>to Xo'jakent</th><th class="n">Excess, %<br>to Toshkent</th></tr></thead>
+      <tbody>
+        <tr><td><b>Follows the advice fully</b></td><td>Does exactly what the advice says, brakes at 0.5 m/s². The baseline.</td><td class="n" data-d="das_perfect up"></td><td class="n" data-d="das_perfect down"></td></tr>
+        <tr><td><b>Follows the advice partly</b></td><td>Reacts 3 s late, coasts in 80 % of coasting sections, drifts ±4 km/h, and ignores the advice 1–3 times per trip for 1–3 km.</td><td class="n" data-d="das_follower up"></td><td class="n" data-d="das_follower down"></td></tr>
+        <tr><td><b>Experienced, no DAS</b></td><td>4 km/h below the limit, at most 1.45 × the leg's average speed. Switches the motors off 900 m before the stop.</td><td class="n" data-d="experienced up"></td><td class="n" data-d="experienced down"></td></tr>
+        <tr><td><b>Aggressive</b></td><td>Always at the limit, sometimes +1.5 km/h. Brakes late and hard (0.62 m/s²).</td><td class="n" data-d="aggressive up"></td><td class="n" data-d="aggressive down"></td></tr>
+      </tbody>
+    </table></div>
+    <p class="prose muted">Percentages from the 32 regular trips the generator produces with the built-in planner (excess as a share of the energy used). Towards Toshkent the line runs downhill, so a lot of distance can be covered coasting, and driving it the wrong way costs relatively more.</p>
+  </section>
+
+  <section id="assumptions">
+    <span class="eyebrow">Reliability</span>
+    <h2>What is still an estimate</h2>
+    <div class="prose">
+      <ul>
+        <li><b>Speed limits</b> come from the RL dataset. The ERL team notes they may be measured driver speeds rather than legal limits. With them the published express times cannot be met: G'azalkent → Xo'jakent is 13.5 km at 40 km/h, the express does it in 14 minutes. They should be checked against the official speed order.</li>
+        <li><b>Energy</b> comes from the physics model: ≈ 860–1020 kWh towards Xo'jakent, ≈ 420–540 kWh towards Toshkent. It needs calibrating with real meter data.</li>
+        <li><b>Modern train</b> (with regeneration) figures are estimates until official specifications are available.</li>
+        <li><b>Timetable</b> is the tashtrans.uz 11.2026 timetable. Times at the timing points are kept where they can be met; in between they are spread in proportion to the technical minimum running time.</li>
+      </ul>
+    </div>
+    <p class="foot">Calculation code: <b>web/src/engine/</b> (physics.ts, das.ts, sim.ts) and the same in Python in <b>generator/</b>. The example numbers on this page come from <b>generator/doc_example.py</b>: ER9E, 400 passengers, autumn.</p>
+  </section>
+</main>
+
+<script>
+const LEG = {"from":"Nurhayot (Yalang'och)","to":"Qodiriya","dist_km":3.5,"mass_t":311,"T":295.0,"fast":{"t":221.7,"e":43.28},"best":{"vc":65,"coast_km":1.4,"t":294.3,"e":20.88},"sens":[{"T":235.0,"vc":76,"coast_km":1.82,"e":31.26,"feasible":true},{"T":265.0,"vc":68,"coast_km":1.59,"e":23.95,"feasible":true},{"T":295.0,"vc":65,"coast_km":1.4,"e":20.88,"feasible":true},{"T":325.0,"vc":60,"coast_km":1.57,"e":19.34,"feasible":true},{"T":355.0,"vc":58,"coast_km":1.62,"e":18.64,"feasible":true},{"T":415.0,"vc":43,"coast_km":2.17,"e":18.25,"feasible":true}],"prof":[[0.0,0.0,"ACCELERATE",60,57.0,5.4],[0.05,27.5,"ACCELERATE",60,57.0,5.4],[0.1,38.8,"ACCELERATE",60,57.0,5.4],[0.15,47.0,"ACCELERATE",60,57.0,5.4],[0.2,52.9,"ACCELERATE",60,57.0,-6.8],[0.25,57.0,"BRAKE",60,57.0,-6.8],[0.3,57.0,"BRAKE",60,57.0,-6.8],[0.35,57.0,"BRAKE",60,57.0,-6.8],[0.4,57.0,"BRAKE",60,57.0,-6.8],[0.45,57.0,"BRAKE",60,57.0,-6.8],[0.5,57.0,"BRAKE",60,57.0,-6.8],[0.55,57.0,"BRAKE",60,57.0,-6.8],[0.6,57.0,"BRAKE",60,57.0,-6.8],[0.65,57.0,"BRAKE",60,57.0,-6.8],[0.7,57.0,"BRAKE",60,57.0,-5.6],[0.75,57.0,"BRAKE",60,57.0,-5.6],[0.8,57.0,"BRAKE",60,57.0,-5.6],[0.85,57.0,"BRAKE",60,57.0,-5.6],[0.9,57.0,"BRAKE",60,57.0,-5.6],[0.95,57.0,"BRAKE",60,57.0,-5.6],[1.0,57.0,"BRAKE",60,57.0,-5.6],[1.05,57.0,"BRAKE",60,57.0,-5.6],[1.1,57.0,"BRAKE",60,57.0,-5.6],[1.15,57.0,"BRAKE",60,57.0,-5.6],[1.2,57.0,"CRUISE",60,57.0,3.0],[1.25,57.0,"CRUISE",60,57.0,3.0],[1.3,59.6,"ACCELERATE",80,77.0,3.0],[1.35,63.4,"ACCELERATE",80,77.0,3.0],[1.4,65.0,"COAST",80,77.0,3.0],[1.45,64.4,"COAST",80,77.0,3.0],[1.5,63.7,"COAST",80,77.0,3.0],[1.55,63.1,"COAST",80,77.0,3.0],[1.6,62.5,"COAST",80,77.0,3.0],[1.65,61.8,"COAST",80,77.0,3.0],[1.7,61.2,"COAST",80,77.0,9.3],[1.75,60.0,"COAST",80,77.0,9.3],[1.8,58.9,"COAST",80,77.0,9.3],[1.85,57.7,"COAST",80,77.0,9.3],[1.9,56.5,"COAST",80,77.0,9.3],[1.95,55.2,"COAST",80,77.0,9.3],[2.0,53.8,"COAST",80,77.0,9.3],[2.05,52.4,"COAST",80,77.0,9.3],[2.1,51.0,"COAST",80,77.0,9.3],[2.15,49.5,"COAST",80,77.0,9.3],[2.2,48.0,"COAST",80,77.0,4.5],[2.25,47.0,"COAST",80,77.0,4.5],[2.3,46.0,"COAST",80,77.0,4.5],[2.35,45.0,"COAST",80,77.0,4.5],[2.4,44.0,"COAST",80,77.0,4.5],[2.45,43.0,"COAST",80,77.0,4.5],[2.5,42.0,"COAST",80,77.0,4.5],[2.55,41.0,"COAST",80,77.0,4.5],[2.6,40.1,"COAST",80,77.0,4.5],[2.65,39.1,"COAST",80,77.0,4.5],[2.7,38.1,"COAST",80,77.0,2.9],[2.75,37.4,"COAST",80,77.0,2.9],[2.8,36.7,"COAST",80,77.0,2.9],[2.85,35.9,"COAST",80,77.0,2.9],[2.9,35.2,"COAST",80,77.0,2.9],[2.95,34.4,"COAST",80,77.0,2.9],[3.0,33.6,"COAST",80,77.0,2.9],[3.05,32.7,"COAST",80,76.4,2.9],[3.1,31.8,"COAST",80,72.0,2.9],[3.15,30.9,"COAST",80,67.3,2.9],[3.2,29.9,"COAST",80,62.4,4.0],[3.25,28.7,"COAST",80,56.9,4.0],[3.3,27.5,"COAST",80,50.9,4.0],[3.35,26.2,"COAST",80,44.1,4.0],[3.4,25.0,"COAST",80,36.0,4.0],[3.45,23.6,"BRAKE",80,25.5,4.0],[3.5,0.0,"STOP",80,0.0,4.0]],"cands":[{"vc":20.0,"t_nocoast":640.4,"e_nocoast":18.91},{"vc":22.0,"t_nocoast":584.1,"e_nocoast":19.36},{"vc":24.0,"t_nocoast":537.4,"e_nocoast":19.79},{"vc":26.0,"t_nocoast":498.0,"e_nocoast":20.27},{"vc":28.0,"t_nocoast":464.4,"e_nocoast":20.81},{"vc":30.0,"t_nocoast":435.5,"e_nocoast":21.38},{"vc":32.0,"t_nocoast":410.3,"e_nocoast":21.96},{"vc":34.0,"t_nocoast":388.1,"e_nocoast":22.58},{"vc":36.0,"t_nocoast":368.6,"e_nocoast":23.24},{"vc":38.0,"t_nocoast":351.2,"e_nocoast":23.87},{"vc":40.0,"t_nocoast":335.6,"e_nocoast":24.6},{"vc":42.0,"t_nocoast":321.7,"e_nocoast":25.37},{"vc":44.0,"t_nocoast":309.1,"e_nocoast":26.17},{"vc":46.0,"t_nocoast":297.7,"e_nocoast":26.94},{"vc":48.0,"t_nocoast":287.3,"e_nocoast":27.81,"coast_km":2.61,"t":294.8,"e":23.85},{"vc":50.0,"t_nocoast":277.8,"e_nocoast":28.66,"coast_km":2.33,"t":294.8,"e":22.69},{"vc":52.0,"t_nocoast":269.2,"e_nocoast":29.6,"coast_km":2.16,"t":294.5,"e":22.07},{"vc":54.0,"t_nocoast":261.3,"e_nocoast":30.47,"coast_km":2.05,"t":294.7,"e":21.56},{"vc":56.0,"t_nocoast":254.0,"e_nocoast":31.33,"coast_km":1.95,"t":294.0,"e":21.2},{"vc":58.0,"t_nocoast":248.5,"e_nocoast":32.33,"coast_km":1.85,"t":294.4,"e":20.96},{"vc":60.0,"t_nocoast":244.5,"e_nocoast":33.34,"coast_km":1.76,"t":294.1,"e":20.94},{"vc":62.0,"t_nocoast":240.8,"e_nocoast":34.38,"coast_km":1.64,"t":294.5,"e":20.89},{"vc":64.0,"t_nocoast":237.5,"e_nocoast":35.47,"coast_km":1.48,"t":294.3,"e":20.88},{"vc":66.0,"t_nocoast":234.4,"e_nocoast":36.59,"coast_km":1.38,"t":292.7,"e":21.0},{"vc":68.0,"t_nocoast":231.6,"e_nocoast":37.75,"coast_km":1.38,"t":292.7,"e":21.0},{"vc":70.0,"t_nocoast":229.0,"e_nocoast":38.94,"coast_km":1.38,"t":292.7,"e":21.0},{"vc":72.0,"t_nocoast":226.7,"e_nocoast":40.16,"coast_km":1.38,"t":292.7,"e":21.0},{"vc":74.0,"t_nocoast":224.5,"e_nocoast":41.34,"coast_km":1.38,"t":292.7,"e":21.0},{"vc":76.0,"t_nocoast":222.6,"e_nocoast":42.62,"coast_km":1.38,"t":292.7,"e":21.0}],"drivers":{"das_perfect":{"up":[0,0],"down":[0,0]},"das_follower":{"up":[7,15],"down":[7,23]},"experienced":{"up":[9,11],"down":[13,19]},"aggressive":{"up":[24,26],"down":[28,40]}}};
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const fmt = (x, d = 1) => x.toFixed(d);
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+const MODE_C = { ACCELERATE: "--amber", CRUISE: "--teal", COAST: "--blue", BRAKE: "--red", STOP: "--red" };
+const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
+
+function fillText() {
+  const b = LEG.best, f = LEG.fast;
+  const d = document.getElementById("duel");
+  d.append(h("div", "duel-head", `<span><b>${LEG.from} → ${LEG.to}</b> · ${fmt(LEG.dist_km, 2)} km · ER9E, ${LEG.mass_t} t</span><span>Timetable: <b class="num">${mmss(LEG.T)}</b></span>`));
+  const row = (name, sub, t, e, cls) => h("div", "duel-row",
+    `<div class="duel-name">${name}<small>${sub}</small></div><div class="bars">` +
+    `<div class="bar"><i class="i-time" style="width:calc((100% - 120px) * ${(t / LEG.T).toFixed(3)})"></i><b>${mmss(t)}</b> running</div>` +
+    `<div class="bar"><i class="${cls}" style="width:calc((100% - 120px) * ${(e / f.e).toFixed(3)})"></i><b>${fmt(e)}</b> kWh</div></div>`);
+  d.append(row("Fastest", "always at the limit", f.t, f.e, "i-fast"));
+  d.append(row("Advice", "planner", b.t, b.e, "i-das"));
+  d.append(h("p", "duel-foot", `Both leave on time. The fast train arrives ${mmss(LEG.T - f.t)} early and waits at the platform. Following the plan, the motors use <b>${Math.round(100 * (1 - b.e / f.e))} % less</b> energy and the train is not late.`));
+
+  document.getElementById("profile-cap").textContent = `${LEG.from} → ${LEG.to}, the planned speed. Grey bars at the bottom: gradient (‰). ` +
+    `Hold ${b.vc} km/h, motors off at ${fmt(b.coast_km, 2)} km, then roll to the platform.`;
+  const ok = LEG.cands.filter((c) => c.e !== undefined);
+  document.getElementById("scan-cap").innerHTML = `Motor energy for every hold speed tried (switch-off point at its best place). Below ${ok[0].vc} km/h the train cannot make ${mmss(LEG.T)}. ` +
+    `Going faster lets the motors switch off earlier, but accelerating costs more. The lowest is <b>${b.vc} km/h, motors off at ${fmt(b.coast_km, 2)} km, ${fmt(b.e)} kWh</b>.`;
+  document.getElementById("sens-note").textContent = `The shortest technical time is ${mmss(f.t)} (${fmt(f.e)} kWh). If the timetable allows less, it cannot be met and the cell turns red in Settings; the plan then drives as fast as allowed.`;
+  for (const td of document.querySelectorAll("[data-d]")) {
+    const [k, dir] = td.dataset.d.split(" "), r = LEG.drivers[k]?.[dir];
+    td.textContent = !r ? "—" : r[0] === r[1] ? `${r[0]}` : `${r[0]}–${r[1]}`;
+  }
+}
+
+function drawProfile() {
+  const box = document.getElementById("profile");
+  const W = Math.max(300, box.clientWidth), narrow = W < 520;
+  const H = narrow ? 300 : 340, padL = 34, padR = 10, padT = 14, gradeH = 34, padB = 30;
+  const y0 = H - padB - gradeH - 8, VMAX = 90;
+  const P = LEG.prof, L = P[P.length - 1][0];
+  const x = (km) => padL + (km / L) * (W - padL - padR);
+  const y = (v) => y0 - (v / VMAX) * (y0 - padT);
+  box.textContent = "";
+  const s = el("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H }, box);
+  for (const v of [0, 20, 40, 60, 80]) {
+    el("line", { x1: padL, x2: W - padR, y1: y(v), y2: y(v), class: "ax" }, s);
+    el("text", { x: padL - 6, y: y(v) + 4, "text-anchor": "end", class: "axn" }, s, v);
+  }
+  let d = `M ${x(0)} ${y(VMAX)}`;
+  for (let i = 0; i < P.length; i++) { const xa = x(P[i][0]), xb = i + 1 < P.length ? x(P[i + 1][0]) : x(L); d += ` L ${xa} ${y(P[i][3])} L ${xb} ${y(P[i][3])}`; }
+  d += ` L ${x(L)} ${y(VMAX)} Z`;
+  el("path", { d, fill: css("--red"), "fill-opacity": 0.12 }, s);
+  let dl = "";
+  for (let i = 0; i < P.length; i++) { const xa = x(P[i][0]), xb = i + 1 < P.length ? x(P[i + 1][0]) : x(L); dl += `${i ? "L" : "M"} ${xa} ${y(P[i][3])} L ${xb} ${y(P[i][3])} `; }
+  el("path", { d: dl, fill: "none", stroke: css("--red"), "stroke-width": 1.5, "stroke-opacity": 0.7 }, s);
+  el("path", { d: P.map((p, i) => `${i ? "L" : "M"} ${x(p[0])} ${y(p[4])}`).join(" "), fill: "none", stroke: css("--muted"), "stroke-width": 1.5, "stroke-dasharray": "4 3" }, s);
+  for (let i = 0; i + 1 < P.length; i++) {
+    el("line", { x1: x(P[i][0]), y1: y(P[i][1]), x2: x(P[i + 1][0]), y2: y(P[i + 1][1]), stroke: css(MODE_C[P[i][2]]), "stroke-width": 4, "stroke-linecap": "round" }, s);
+  }
+  const gTop = H - padB - gradeH, gMax = 12;
+  el("line", { x1: padL, x2: W - padR, y1: gTop + gradeH, y2: gTop + gradeH, class: "ax" }, s);
+  const bw = Math.max(1, (W - padL - padR) / P.length - 1);
+  for (const p of P) {
+    const hh = Math.min(gradeH, (Math.abs(p[5]) / gMax) * gradeH);
+    el("rect", { x: x(p[0]), y: gTop + gradeH - hh, width: bw, height: hh, fill: css("--muted"), "fill-opacity": 0.35 }, s);
+  }
+  el("text", { x: padL - 6, y: gTop + 10, "text-anchor": "end", class: "axt" }, s, "‰");
+  for (let k = 0; k <= Math.floor(L); k++) el("text", { x: x(k), y: H - 10, "text-anchor": "middle", class: "axn" }, s, `${k} km`);
+  el("text", { x: padL + 4, y: padT + 2, class: "axt" }, s, "km/h");
+  const b = LEG.best;
+  const lab = (kx, v, t, c, anchor = "start") => el("text", { x: x(kx), y: y(v), "text-anchor": anchor, class: "lab", fill: css(c) }, s, t);
+  const cr = P.find((p) => p[2] === "CRUISE");
+  if (cr) lab(cr[0], b.vc + 6, `Hold ${b.vc} km/h`, "--teal");
+  el("line", { x1: x(b.coast_km), x2: x(b.coast_km), y1: y(0), y2: y(b.vc + 2), stroke: css("--blue"), "stroke-width": 1.2, "stroke-dasharray": "2 3" }, s);
+  lab(b.coast_km + 0.05, 14, narrow ? `Off · ${fmt(b.coast_km, 2)} km` : `Motors off · ${fmt(b.coast_km, 2)} km`, "--blue");
+}
+
+function drawScan() {
+  const box = document.getElementById("scan");
+  const W = Math.max(300, box.clientWidth), narrow = W < 520;
+  const H = narrow ? 240 : 270, padL = 34, padR = 12, padT = 16, padB = 32;
+  const ok = LEG.cands.filter((c) => c.e !== undefined);
+  const b = LEG.best;
+  const vMin = 20, vMax = LEG.cands[LEG.cands.length - 1].vc;
+  const eMin = Math.floor(Math.min(...ok.map((c) => c.e))) - 1, eMax = Math.ceil(Math.min(Math.max(...ok.map((c) => c.e)), b.e * 1.6));
+  const x = (v) => padL + ((v - vMin) / (vMax - vMin)) * (W - padL - padR);
+  const y = (e) => padT + ((eMax - e) / (eMax - eMin)) * (H - padT - padB);
+  box.textContent = "";
+  const s = el("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H }, box);
+  const firstOk = ok[0].vc;
+  el("rect", { x: x(vMin), y: padT, width: Math.max(0, x(firstOk - 1) - x(vMin)), height: H - padT - padB, fill: css("--soft") }, s);
+  el("text", { x: (x(vMin) + x(firstOk - 1)) / 2, y: padT + (H - padT - padB) / 2, "text-anchor": "middle", class: "lab", fill: css("--muted") }, s, narrow ? "Too slow" : `Misses ${mmss(LEG.T)}`);
+  const stepE = Math.max(1, Math.round((eMax - eMin) / 5));
+  for (let e = eMin + 1; e <= eMax; e += stepE) {
+    el("line", { x1: padL, x2: W - padR, y1: y(e), y2: y(e), class: "ax" }, s);
+    el("text", { x: padL - 6, y: y(e) + 4, "text-anchor": "end", class: "axn" }, s, e);
+  }
+  for (let v = 20; v <= vMax; v += narrow ? 20 : 10) el("text", { x: x(v), y: H - 12, "text-anchor": "middle", class: "axn" }, s, v);
+  el("text", { x: W - padR, y: H - padB - 8, "text-anchor": "end", class: "axt" }, s, "hold speed, km/h →");
+  el("text", { x: padL + 4, y: padT - 4, class: "axt" }, s, "kWh (motors)");
+  el("path", { d: ok.map((c, i) => `${i ? "L" : "M"} ${x(c.vc)} ${y(Math.min(c.e, eMax))}`).join(" "), fill: "none", stroke: css("--teal"), "stroke-width": 2.5 }, s);
+  for (const c of ok) el("circle", { cx: x(c.vc), cy: y(Math.min(c.e, eMax)), r: 3, fill: css("--surface"), stroke: css("--teal"), "stroke-width": 1.5 }, s);
+  el("circle", { cx: x(b.vc), cy: y(b.e), r: 7, fill: css("--amber"), stroke: css("--surface"), "stroke-width": 2 }, s);
+  el("text", { x: x(b.vc), y: y(b.e) + 22, "text-anchor": "middle", class: "lab", fill: css("--ink") }, s, `${b.vc} km/h · ${fmt(b.e)} kWh`);
+}
+
+function fillSens() {
+  const tb = document.getElementById("sens");
+  tb.textContent = "";
+  for (const r of LEG.sens) {
+    const tr = document.createElement("tr");
+    if (r.T === LEG.T) tr.className = "hl";
+    const cells = [`${mmss(r.T)}${r.T === LEG.T ? " · timetable" : ""}`, `${r.vc} km/h`, `${fmt(r.coast_km, 2)} km`, `${fmt(r.e)} kWh`];
+    cells.forEach((t, i) => { const td = document.createElement("td"); td.textContent = t; if (i) td.className = "n"; tr.appendChild(td); });
+    tb.appendChild(tr);
+  }
+}
+
+function draw() { drawProfile(); drawScan(); }
+fillText();
+fillSens();
+draw();
+let rt;
+new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(draw, 60); }).observe(document.querySelector(".wrap"));
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+</script>

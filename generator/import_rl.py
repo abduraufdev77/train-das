@@ -314,7 +314,12 @@ def main(root):
             chain = s if direction == "up" else L - s
             p = to_rl(chain)
             d = p if direction == "up" else rl_len - p
-            row = held(plan, d)
+            # the model row is chosen at the middle of the 50 m cell [s, s + 50): the simulator holds this value over
+            # the whole cell, and our track ends may sit a metre off the RL stops (down: our s = 0 is 1 m before
+            # Xo'jakent), so taking it at the cell start would pick the previous row
+            sm = min(s + STEP / 2, L)
+            pm = to_rl(sm if direction == "up" else L - sm)
+            row = held(plan, pm if direction == "up" else rl_len - pm)
             sug.append(row["sug"])                     # the model's output as it is, no smoothing or caps
             vrl.append(None if row["v"] is None else round(sample(plan, d, "v"), 1))
             coast.append(1 if row["mode"] == "coast" else 0)

@@ -94,9 +94,10 @@ class OnlineDAS {
     const j = Math.max(0, Math.min(this.plan.v.length - 1, k - this.pk0));
     return [this.plan.v[j], this.plan.mode[j], this.tBase + this.plan.t[j]];
   }
-  /** the model's value in force at track index k: the 50 m row at or before it (never interpolated) */
-  private rlAt(arr: number[], k: number) {
-    return arr[Math.max(0, Math.min(arr.length - 1, Math.floor((k * this.track.step) / 50 + 1e-9)))];
+  /** the model's value in force at position s (m): the 50 m row the train is on (never interpolated). The exact
+   * position is used, not the 10 m track index, so the row changes exactly at its 50 m boundary. */
+  private rlAt(arr: number[], s: number) {
+    return arr[Math.max(0, Math.min(arr.length - 1, Math.floor(s / 50 + 1e-9)))];
   }
   tick(s: number, v: number, t: number): Advice {
     const k = this.track.idx(s);
@@ -124,8 +125,8 @@ class OnlineDAS {
         return { v: vs, mode: vs < 0.5 ? "STOP" : "BRAKE", delay, sys: true };
       }
       // between stops the advice is the model's output at this spot, unchanged: no smoothing, no caps
-      const vRl = this.rlAt(this.rl.sug, k) / 3.6;
-      const mode: AdviceMode = this.rlAt(this.rl.coast, k) ? "COAST" : vRl > v + 1 / 3.6 ? "ACCELERATE" : vRl < v - 1 / 3.6 ? "BRAKE" : "CRUISE";
+      const vRl = this.rlAt(this.rl.sug, s) / 3.6;
+      const mode: AdviceMode = this.rlAt(this.rl.coast, s) ? "COAST" : vRl > v + 1 / 3.6 ? "ACCELERATE" : vRl < v - 1 / 3.6 ? "BRAKE" : "CRUISE";
       return { v: vRl, mode, delay, rl: true };
     }
     const ka = Math.min(this.k1, k + Math.max(1, Math.floor((v * 2) / this.track.step)));
@@ -378,7 +379,7 @@ export function simulate(req: SimRequest): SimResult {
   const train = new Train(req.stock, req.passengers, req.season);
   const track = new Track(req.route, req.run.direction, train.length, req.stations);
   const sched = buildSchedule(track, req.run);
-  if (sched.length < 2) throw new Error("Reysda kamida ikki bekat vaqti bo'lishi kerak");
+  if (sched.length < 2) throw new Error("A service needs times at two stations at least");
   const names: Record<string, string> = Object.fromEntries(req.stations.map((s: StationDef) => [s.id, s.name]));
 
   const rl = req.advisor === "rl" ? req.rl : null;

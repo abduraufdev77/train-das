@@ -1,216 +1,212 @@
-# Elektrichka DAS: Toshkent-Janubiy → Xo'jakent sintetik dataseti va simulyator
+# train-das: driver advisory simulator for the Toshkent-Janubiy → Xo'jakent line
 
-Bu loyiha elektropoyezd haydovchisiga energiya tejaydigan tezlikni tavsiya qiladigan tizim (DAS, Driver Advisory System) uchun real hayotga yaqin sintetik ma'lumotlarni yaratadi. Tizim har 5 soniyada (≈ har 50 m'da) tavsiya etilgan tezlikni yangilaydi. Har bir bekatda va safar oxirida "qancha sarflandi, tavsiyaga amal qilganda qancha sarflanardi" degan hisobotni chiqaradi.
+A driver advisory system (DAS) for the suburban electric train (*elektrichka*) from Toshkent-Janubiy to Xo'jakent, with:
 
-## Tez ishga tushirish · Quick start
+- a **web simulator** that shows the driver the advised speed and scores every trip in energy;
+- a **dataset generator** that builds the route model and simulates trips for model training;
+- an **import of the ERL reinforcement-learning model's output**, which is the default source of the advised speed.
 
-Kerak: **Node.js 18+** (https://nodejs.org). Python faqat ma'lumotni qayta yaratish uchun kerak, ilovani ochish uchun emas.
+The advice is refreshed every 5 s (about every 50 m). At every station and at the end of the trip the simulator reports how much energy was used and how much it would have been with the advice followed.
+
+Repository: https://github.com/abduraufdev77/train-das
+
+## Quick start
+
+You need **Node.js 18+**. Python is only needed to regenerate the data, not to run the app.
 
 ```bash
-cd web
+git clone https://github.com/abduraufdev77/train-das.git
+cd train-das/web
 npm install
 npm run dev
 ```
 
-Brauzerda http://localhost:5174 ni oching. Xarita fon qatlami uchun internet kerak.
+Open http://localhost:5174. The app reads only `web/public/data/`, which is already in the repository. The base map (OpenFreeMap) needs an internet connection. `npm run build` makes a static site in `web/dist/` that any web server can host.
 
-*English:* install Node.js 18 or newer, then run the three commands above and open http://localhost:5174. All data the app needs is already in `web/public/data/`. `npm run build` makes a static site in `web/dist/` that any web server can host.
+### Regenerating the data
 
-Ma'lumotni qayta yaratish (ixtiyoriy) uchun Python 3.9+ kerak. Faqat standart kutubxona ishlatiladi, `pip install` shart emas. Barcha xom manbalar `data/raw/` da saqlangan, shuning uchun internet kerak emas.
-
----
-
-Hamma narsa `generator/` dagi skriptlar bilan qayta yaratiladi. Faqat Python 3 standart kutubxonasi kerak.
+Python 3.9+ with the standard library only (no `pip install`). All raw sources are in `data/raw/`, so no internet is needed. Run from the repository root, in this order:
 
 ```bash
-python3 -I generator/build_route.py .   # marshrut: geometriya, bekatlar, qiyalik, tezlik cheklovlari
-python3 -I generator/sim.py .           # jadval + DAS + haydovchi modellari + fizika -> safarlar (~3 daqiqa)
-python3 -I generator/validate.py .      # fizik va mantiqiy tekshiruvlar
+python3 -I generator/build_route.py .   # route: geometry, stations, gradient, speed limits
+python3 -I generator/sim.py .           # timetable + DAS + driver models + physics -> trips (~2 min)
+python3 -I generator/validate.py .      # physical and logical checks
+python3 -I generator/export_web.py .    # copy route, rolling stock and timetable to web/public/data/
+python3 -I generator/import_rl.py .     # RL model output -> web/public/data/rl_plan.json + health report
+python3 -I generator/doc_example.py .   # numbers for docs/calculations.html
 ```
 
-**Simulyator ilovasi** (`web/`, React + TypeScript + MapLibre). U mobil ilovadek ishlaydi va brauzerda ochiladi:
+## The app
 
-```bash
-cd web && npm install && npm run dev
-```
+React + TypeScript + Vite + MapLibre, laid out like a mobile app.
 
-Ilova doim http://localhost:5174 manzilida ochiladi (port band bo'lsa, boshqa portga o'tmaydi). U `web/public/data/` dagi fayllarni o'qiydi. Ma'lumot o'zgarsa, ularni qayta eksport qiling: `python3 -I generator/export_web.py .`
+- **Simulator.** A navigation-style map (OpenFreeMap, 3D buildings) with the camera behind and above the train. Each station has a small card with its departure time and distance. The map can be panned and zoomed; after 3 s without input the camera returns to the train.
+  - The **advice card** shows the advised speed in a large number and the gap to the current speed ("At the advised speed", "5 km/h above advised"). It gives no instructions: the driver sees both speeds and decides.
+  - Below: a speedometer, the speed limit, the next stop (distance, departure time, punctuality) and the energy so far: used, with advice, and the difference. "Details" opens the speed chart of the current leg and the energy chart.
+  - At every stop a section report shows the energy of that leg.
+- **Report.** Energy and efficiency for the trip: total, with advice, saving potential, station-by-station comparison, speed profile and the stretches where the driver deviated from the advice.
+- **Settings (administrator).** Edit departure times, add or remove services, change dwell times, export/import JSON. Times that cannot physically be met are marked red.
+- **Two languages.** The interface is in Uzbek and English (English by default). The language is switched at the top of Settings and remembered on the device. Texts are in `web/src/lib/i18n.ts` and `web/src/lib/infoTexts.ts`.
+- **The simulation runs in the browser.** `web/src/engine/` is a TypeScript port of the Python generator (physics, planner, driver models). One trip takes 0.1–0.3 s, so a timetable change shows at once. Keep the two copies in sync.
 
-* **Simulyator.** Navigator uslubidagi xarita (OpenFreeMap, 3D binolar). Kamera poyezd ortidan biroz yuqoridan qaraydi, poyezd ekran o'rtasida turadi va oldindagi yo'l tepada ko'rinadi. Poyezd belgisi doim yo'l chizig'i yo'nalishida turadi: bosib o'tilgan yo'l kulrang, qolgani yashil. Har bir bekat ustida kichik kartochka bor: shu bekatdan jo'nash vaqti va bekatgacha masofa (o'tilgan bekatlarda haqiqiy jo'nash vaqti, ekspress to'xtamaydigan bekatlarda "to'xtamaydi"). Xaritani surish yoki zoom qilish mumkin; 3 soniya hech narsa qilinmasa kamera o'zi poyezdga qaytadi ("Poyezdga qaytish" tugmasi ham bor).
-  * Tepada katta sariq raqam bilan **tavsiya etilgan tezlik** va ko'rsatma chiqadi ("Tezlikni oshiring", "Shu tezlikda yuring", "Motorlarni o'chiring", "Sekinlang" — har birining qisqa izohi bilan), yonida haydovchi tavsiyadan qancha tez yoki sekin ekani.
-  * Pastda kichik spidometr, cheklov belgisi, keyingi bekat (masofa, jo'nash vaqti, kechikish) va doim ko'rinib turadigan uchta ko'rsatkich: shu paytgacha sarflangan energiya, tavsiyaga amal qilinganda qancha bo'lardi va safar boshidan o'tgan vaqt. "Batafsil" tugmasi joriy oraliq tezlik grafigini (haqiqiy, tavsiya, ruxsat etilmagan zona) va energiya grafigini (haqiqiy va tavsiya bo'yicha sarf, oradagi ortiqcha) ochadi.
-  * Har bir bekatda shu oraliq bo'yicha energiya hisoboti chiqadi.
-* **Hisobot.** Safar bo'yicha energiya va tejamkorlik: jami sarf, tavsiya bo'yicha sarf, tejash imkoniyati; bekatma-bekat solishtirish; tezlik profili; tavsiyadan og'ilgan joylar.
-* **Sozlamalar (administrator).** Har bir reysning bekatlardan jo'nash vaqtini tahrirlash, reys qo'shish va o'chirish, bekatlarda to'xtash vaqtini o'zgartirish, JSON eksport/import. Fizik jihatdan ulgurib bo'lmaydigan vaqtlar qizil bilan belgilanadi.
-* **Ikki til.** O'zbekcha va inglizcha; til Sozlamalar sahifasining tepasida almashtiriladi va shu qurilmada eslab qolinadi. Matnlar `web/src/lib/i18n.ts` da.
-* **Simulyatsiya brauzerda hisoblanadi.** `web/src/engine/` dagi fizika, DAS va haydovchi modellari Python generatorining TypeScript nusxasi. Bitta safar 0,1–0,3 soniyada hisoblanadi, shuning uchun jadval o'zgarishi darhol natijaga ta'sir qiladi. Ikki nusxani bir-biriga mos holda saqlash kerak.
+How every number is calculated is explained in [docs/calculations.html](docs/calculations.html).
 
----
+## 1. Sources
 
-## 1. Manbalar va ulardan nima olindi
-
-| Manba | Nima olindi | Izoh |
+| Source | What was taken | Notes |
 |---|---|---|
-| `Toqimachi_Xojikent_Elektropoyezd_Malumotlari.docx` | Bekatlar ro'yxati, turi, to'xtash vaqtlari, tezlik qoidalari (peregon, strelka, pereyezd, ko'prik, platforma), tezlanish/tormoz/inersiya ko'rsatkichlari, quvvat, yordamchi iste'mol, arxitektura (fizik model + LLM) | Barcha ko'rsatkichlar `validate.py` da tekshiriladi |
-| Szkopiński & Kochan, *Energies* 2023, 16, 1764 (PDF) | Harakatga qarshilik formulasi F = A + B·V + C·V², energiyani 1 soniyalik qadamlar bilan hisoblash (Z = ΣF·ΔS + ΔE_kin), aylanuvchi massa, xizmat tormozi 0.5 m/s², tezlikni oldindan moslash (variant 5) | Maqola ETR610 uchun; koeffitsiyentlar ER9E ga moslangan |
-| tashtrans.uz jadvali (11.2026, rasm) | 4+4 oddiy reys va 2+2 ekspress reysning har bir bekatdan jo'nash vaqti | Qo'lda matnga o'tkazildi: `data/raw/timetable_tashtrans_2026-11.csv`, `timetable_tashtrans_express_2026-11.csv` (rasmlar ham `data/raw/` da) |
-| RL ma'lumotlari (`speed_plan_50m` / `result_50m`, ERL) | Bekatlar orasidagi masofa va tezlik cheklovlari | Haqiqiy qiymatlar deb qabul qilingan (foydalanuvchi tasdig'i, 30.11.2026) |
-| OpenStreetMap (Overpass, ODbL), openrailwaymap.app bilan bir xil ma'lumot | Xarita uchun yo'l geometriyasi, 24 ta bekat koordinatasi, pereyezdlar, ko'priklar, strelkalar, egrilik radiuslari | `data/raw/osm_railway_corridor.json` |
-| SRTM 30 m (OpenTopoData) | Balandlik va qiyalik profili | `data/raw/elevation_srtm30m.json` |
+| Project brief `Toqimachi_Xojikent_Elektropoyezd_Malumotlari.docx` | Stations, dwell times, acceleration/braking/coasting figures, power, auxiliary load, architecture (physics model + LLM) | Checked in `validate.py` |
+| Szkopiński & Kochan, *Energies* 2023, 16, 1764 | Running resistance F = A + B·V + C·V², energy in 1 s steps, rotating mass, 0.5 m/s² service braking | Written for the ETR610; coefficients adapted to the ER9E |
+| tashtrans.uz timetable, 11.2026 (images) | Departure times from every station: 4+4 regular and 2+2 express services | Transcribed by hand: `data/raw/timetable_tashtrans_2026-11.csv`, `timetable_tashtrans_express_2026-11.csv`; the images are in `data/raw/` too |
+| RL dataset (`speed_plan_50m` / `result_50m`, ERL) | Distances between stations and the speed limits | Taken as the real values (user decision, 30.11.2026) |
+| OpenStreetMap (Overpass, ODbL) | Track geometry for the map, 24 station positions, level crossings, bridges, switches, curve radii | `data/raw/osm_railway_corridor.json` |
+| SRTM 30 m (OpenTopoData) | Elevation and gradient | `data/raw/elevation_srtm30m.json` |
 
-### Manbalar orasidagi farqlar (muhim)
+### Where the sources disagree
 
-* **Masofa.** Bekatlar orasidagi masofa RL ma'lumotlaridan olinadi: Toshkent-Janubiy → Xo'jakent **74,889 km** (50 m aniqlikda). OSM geometriyasi bo'yicha bu 75,26 km. Xaritadagi chiziq bekatlar orasida RL masofasiga moslab cho'zilgan, shuning uchun har bir bekat aynan RL km'ida turadi (`stations.csv` da OSM km'i ham `osm_km` ustunida saqlangan). km 0 — Toshkent-Janubiy.
-* **Balandlik.** SRTM bo'yicha 418 m → 758 m (+340 m, o'rtacha +4,6‰). Docx'da 440 → 850 m deyilgan. Qiyalik 500 metrlik elementlarga silliqlangan, maksimal +13,5‰.
-* **Tezlik cheklovlari RL ma'lumotlaridan.** 8 ta zona, 40/60/70/80 km/soat (2-bo'lim). Avvalgi qoidalar asosidagi sintetik cheklovlar (strelka, pereyezd, ko'prik, burilish, vaqtinchalik cheklovlar) olib tashlandi. Diqqat: bu cheklovlar bilan tashtrans jadvalining ayrim vaqtlari bajarib bo'lmaydi. Masalan, G'azalkent → Xo'jakent (13,5 km) butunlay 40 km/soat zonasida, ekspress esa uni 14 daqiqada o'tadi (o'rtacha 58 km/soat). Shuning uchun ekspress jadvalimiz tashtrans'dan 17–26 daqiqa kech chiqadi.
-* **Jadvaldagi oraliq vaqtlar fizik jihatdan imkonsiz joylari bor.** Masalan, 07:46 reysida Qodiriya → Qibray (3,3 km) 2 daqiqada ko'rsatilgan. Jadvalning o'zida ham "oraliq bekatlarda vaqt 2 daqiqagacha farq qilishi mumkin" deyilgan. Shuning uchun quyidagicha qilindi:
-  * Toshkent-Janubiy, Salor, Chirchiq va Xo'jakent vaqtlari saqlandi (fizik jihatdan bajarib bo'lsa);
-  * ular oralig'idagi vaqt har bir oraliqning texnik minimal vaqtiga proporsional taqsimlandi (bir xil % zaxira bilan, jadval tuzuvchilar shunday qiladi).
+- **Distance.** Station distances come from the RL dataset: Toshkent-Janubiy → Xo'jakent is **74.889 km** (to 50 m). Along the OSM geometry it is 75.26 km. The map line is stretched between stations to the RL distances, so every station sits exactly at its RL km (`stations.csv` keeps the OSM km in `osm_km`). km 0 is Toshkent-Janubiy.
+- **Elevation.** SRTM gives 414 m → 758 m (+343 m, +4.6 ‰ on average). The brief says 440 → 850 m. The gradient is smoothed into 500 m elements: between −6.8 ‰ and +12.1 ‰.
+- **Speed limits come from the RL dataset.** 8 zones of 40/60/70/80 km/h (section 2). The earlier rule-based synthetic limits (switches, crossings, bridges, curves, temporary restrictions) were removed. With these limits some published times cannot be met: G'azalkent → Xo'jakent (13.5 km) is entirely in a 40 km/h zone, but the express covers it in 14 minutes (58 km/h on average). Our express schedule therefore runs 17–26 minutes behind tashtrans.
+- **Some timetable times are physically impossible.** For example, the 07:46 service shows Qodiriya → Qibray (3.3 km) in 2 minutes. The timetable itself warns that intermediate times may be up to 2 minutes off. So:
+  - times at Toshkent-Janubiy, Salor, Chirchiq and Xo'jakent are kept (where they can be met);
+  - in between, the time is shared out in proportion to each leg's technical minimum running time (the same % supplement on every leg, as timetable planners do).
 
-  Natija `data/schedule.csv` da. Har bir bekat uchun tashtrans vaqtidan farqi (`delta_vs_tashtrans_min`) ham ko'rsatilgan.
-* **Energiya.** Docx'da "72 km uchun 450–750 kVt·soat" deyilgan. Fizik model bo'yicha (ER9E, 6 vagon, ~300 t) yuqoriga (Xo'jakent tomon) DAS bilan **≈ 860–1020 kVt·soat**, pastga **≈ 420–540 kVt·soat** chiqadi. Ikki yo'nalishning o'rtachasi docx oralig'iga tushadi. Yuqoriga ko'proq ketishining sababi: faqat 340 m ko'tarilishning o'ziga ≈ 345 kVt·soat sarflanadi. Haqiqiy hisoblagich ma'lumoti bilan kalibrlash kerak.
-* **Botanika** 2026-yil noyabr jadvalida yo'q, shuning uchun olib tashlandi. RL ma'lumotlarida ham 24 ta bekat bor va ular tartib bo'yicha aynan mos keladi.
-* **Ekspress** endi haqiqiy jadvaldan: Toshkent → Chinorkent (08:47, 12:15) va Chinorkent → Toshkent (Xo'jakentdan 11:00, 14:31). Bizning marshrut Xo'jakentda tugaydi, Chinorkent qismi olinmagan. Ekspress To'qimachida to'xtamaydi.
+  The result is `data/schedule.csv`, with each station's difference from tashtrans in `delta_vs_tashtrans_min`.
+- **Energy.** The brief says "450–750 kWh for 72 km". The physics model (ER9E, 6 cars, ~300 t) gives **≈ 860–1020 kWh** towards Xo'jakent with DAS and **≈ 420–540 kWh** back. The average of the two directions falls in the brief's range. The climb alone (343 m) costs ≈ 345 kWh. It needs calibrating with real meter data.
+- **Botanika** is not in the 11.2026 timetable and was removed. The RL dataset also has 24 stops, matching ours in order.
+- **Express** services follow the real timetable: Toshkent → Chinorkent (08:47, 12:15) and Chinorkent → Toshkent (from Xo'jakent 11:00, 14:31). Our route ends at Xo'jakent; the Chinorkent part is not modelled. The express does not stop at To'qimachi.
 
----
+## 2. Route model (`data/route/`)
 
-## 2. Marshrut modeli (`data/route/`)
-
-| Fayl | Mazmuni |
+| File | Contents |
 |---|---|
-| `stations.csv` | 24 ta bekat. Ustunlar: koordinata, km (Toshkent-Janubiydan), oldingi bekatgacha masofa, balandlik, to'xtash vaqti, ekspress to'xtaydimi |
-| `route_profile_50m.csv` | **Har 50 m uchun:** km, lat/lon, balandlik, qiyalik ‰, egrilik radiusi, liniya tezligi, statik cheklov va sababi, ikki yo'nalish uchun samarali cheklov (poyezd dumi cheklovdan chiqquncha), keyingi bekat va unga masofa |
-| `speed_limits_static.csv` | Bo'lakli-doimiy cheklovlar (8 segment, RL ma'lumotlaridan) |
-| `speed_restriction_zones.csv` | Cheklov zonalari va manbasi (`rl_dataset`) |
-| `infrastructure.csv` | Pereyezdlar (shlagbaum turi), ko'priklar (uzunligi), strelkalar, km bilan (faqat ma'lumot uchun, cheklovga ta'sir qilmaydi) |
-| `route.json` | Simulyator va xarita uchun 10 metrlik massivlar (lat, lon, km, balandlik, qiyalik, radius, cheklov) |
-| `route.geojson` | Xarita uchun: marshrut chizig'i, bekatlar, tezlik segmentlari (rang berish uchun), pereyezdlar |
+| `stations.csv` | 24 stations: coordinates, km from Toshkent-Janubiy, distance from the previous one, elevation, dwell time, express stop, OSM km |
+| `route_profile_50m.csv` | **Every 50 m:** km, lat/lon, elevation, gradient ‰, curve radius, line speed, static limit and its reason, effective limit in both directions (until the tail clears the restriction), next station and distance to it |
+| `speed_limits_static.csv` | Piecewise-constant limits (8 segments, from the RL dataset) |
+| `speed_restriction_zones.csv` | Restriction zones and their source (`rl_dataset`) |
+| `infrastructure.csv` | Level crossings, bridges and switches with km (for information; they do not affect the limits) |
+| `route.json` | 10 m arrays for the simulator and the map (lat, lon, km, elevation, gradient, radius, limit) |
+| `route.geojson` | For the map: route line, stations, limit segments, level crossings |
 
-**Tezlik cheklovlari** (RL ma'lumotlari, `speed_plan_50m`; 50 m'lik qator d dan d + 50 m gacha amal qiladi):
+**Speed limits** (RL dataset, `speed_plan_50m`; the 50 m row at d holds from d to d + 50 m):
 
-| km | Cheklov |
+| km | Limit |
 |---|---|
-| 0,00–3,05 | 40 km/soat |
-| 3,05–6,95 | 70 km/soat |
-| 6,95–10,65 | 40 km/soat |
-| 10,65–20,45 | 60 km/soat |
-| 20,45–33,25 | 80 km/soat |
-| 33,25–39,15 | 60 km/soat |
-| 39,15–50,45 | 80 km/soat |
-| 50,45–74,89 | 40 km/soat |
+| 0.00–3.05 | 40 km/h |
+| 3.05–6.95 | 70 km/h |
+| 6.95–10.65 | 40 km/h |
+| 10.65–20.45 | 60 km/h |
+| 20.45–33.25 | 80 km/h |
+| 33.25–39.15 | 60 km/h |
+| 39.15–50.45 | 80 km/h |
+| 50.45–74.89 | 40 km/h |
 
-Cheklov poyezdning boshi zonaga kirgandan boshlab dumi zonadan chiqquncha amal qiladi (`effective_limit_*`).
+A limit holds from when the head of the train enters the zone until its tail has left it (`effective_limit_*`).
 
----
+## 3. Physics (`generator/physics.py`, `data/rolling_stock.json`)
 
-## 3. Fizik model (`generator/physics.py`, `data/rolling_stock.json`)
-
-Bir massali nuqta modeli, 1 soniyalik qadam (4 ta ichki qadam):
+Single mass point, 1 s step (4 sub-steps):
 
 ```
-m_eff · dv/dt = F_tortish − F_tormoz − R(v) − G
-F_tortish ≤ min(F_max, P_max / v)                    doimiy kuch, keyin doimiy quvvat
-R(v) = (a + b·V + c·V² + 700/R_egri) · m·g/1000      Davis (V km/soat, N/kN birlikda)
-G    = i[‰] · m·g/1000                               qiyalik (ko'tarilishda +)
-E_kontakt_tarmoq = Σ F_tortish·Δs / η + P_yordamchi·Δt − E_rekuperatsiya
+m_eff · dv/dt = F_traction − F_brake − R(v) − G
+F_traction ≤ min(F_max, P_max / v)                   constant force, then constant power
+R(v) = (a + b·V + c·V² + 700/R_curve) · m·g/1000     Davis (V in km/h, N/kN)
+G    = i[‰] · m·g/1000                               gradient (positive uphill)
+E_catenary = Σ F_traction·Δs / η + P_aux·Δt − E_regen
 ```
 
-| Parametr | ER9E (6 vagon) | EMU_REGEN (taxminiy, Škoda 25Ev / EP3D sinfi) |
+| Parameter | ER9E (6 cars) | EMU_REGEN (estimate, Škoda 25Ev / EP3D class) |
 |---|---|---|
-| Massa (bo'sh) | 283 t, aylanuvchi massa ×1,08 | 255 t, ×1,07 |
+| Tare mass | 283 t, rotating mass ×1.08 | 255 t, ×1.07 |
 | F_max / P_max | 215 kN / 2400 kW | 210 kN / 2800 kW |
-| Qarshilik a, b, c | 1,1 / 0,011 / 0,00018 | 0,95 / 0,0086 / 0,00015 |
-| η (tarmoqdan g'ildirakkacha) | 0,83 | 0,86 |
-| Yordamchi quvvat | 90–150 kW (faslga qarab) | 90–170 kW |
-| Tormoz (rejalash / maksimal) | 0,5 / 0,7 m/s² | 0,5 / 0,8 m/s² |
-| Rekuperatsiya | yo'q | bor, 65 % samaradorlik |
+| Resistance a, b, c | 1.1 / 0.011 / 0.00018 | 0.95 / 0.0086 / 0.00015 |
+| η (catenary to wheel) | 0.83 | 0.86 |
+| Auxiliary power | 90–150 kW (by season) | 90–170 kW |
+| Braking (planning / max) | 0.5 / 0.7 m/s² | 0.5 / 0.8 m/s² |
+| Regeneration | no | yes, 65 % efficiency |
 
-Docx bilan solishtirish (`validate.py` tekshiradi): 0→80 km/soat **45 s / 573 m** (docx 45–55 s, 550–700 m); 80→0 xizmat tormozi **473 m** (docx 450–600 m); inersiyada 1 km'da **−4,6 km/soat** (docx 3–6).
+Against the brief (checked in `validate.py`): 0→80 km/h in **45 s / 573 m** (brief 45–55 s, 550–700 m); 80→0 service braking **473 m** (brief 450–600 m); coasting loses **4.6 km/h per km** (brief 3–6).
 
----
+## 4. Built-in planner (`generator/das.py`)
 
-## 4. DAS algoritmi (`generator/das.py`)
+Each leg between stops uses the optimal-control structure (Pontryagin / Howlett, as in C-DAS systems such as CATO): **ACCELERATE → HOLD (vc) → COAST → BRAKE**.
 
-Har bir bekatlararo oraliq uchun optimal boshqaruv tuzilmasi ishlatiladi (Pontryagin / Howlett, CATO kabi C-DAS tizimlarida ham shunday): **TEZLANISH → TEZLIKNI USHLASH (vc) → INERSIYA → TORMOZ**.
+1. Working backwards, a braking envelope is computed: the highest speed at every point from which the train can still meet all later limits (with a 3 km/h margin) and stop at the platform braking at 0.5 m/s².
+2. For each hold speed vc (1 km/h steps) the coasting point is found by bisection so that the arrival time equals the timetable.
+3. The (vc, coasting point) pair with the least catenary energy is chosen.
+4. **Online mode** runs every 5 s. If the train is more than 20 s behind or ahead of the plan, or its speed differs by more than 8 km/h, the plan is rebuilt from the current state (`das_replans`). The speed shown is the plan speed about 2 s ahead, never above the limit − 2 km/h.
 
-1. Orqaga qarab "tormoz konverti" hisoblanadi: har bir nuqtadan keyingi barcha cheklovlarga (−3 km/soat zaxira bilan) va bekatda to'xtashga 0,5 m/s² bilan ulgurish mumkin bo'lgan eng katta tezlik.
-2. Har bir sayohat tezligi vc (1 km/soat qadam bilan) uchun inersiyaga o'tish nuqtasi ikkiga bo'lish (bisection) usuli bilan topiladi. Shart: yetib kelish vaqti jadvalga teng bo'lishi.
-3. Kontakt tarmoqdan eng kam energiya oladigan (vc, inersiya nuqtasi) juftligi tanlanadi.
-4. **Onlayn rejim** har 5 s ishlaydi. Agar poyezd rejadan 20 s'dan ko'proq kechiksa yoki oldinga ketsa, yoki tezlik farqi 8 km/soat'dan oshsa, joriy holatdan qayta rejalashtiriladi (`das_replans`). Haydovchiga ko'rsatiladigan tezlik "≈2 s oldindagi" reja tezligi bo'ladi, lekin hech qachon cheklov − 2 km/soat'dan oshmaydi. Bekatga yaqinlashgan sari u tormoz egri chizig'i bo'yicha kamayib boradi.
+Planning one leg takes ≈ 0.1 s, fast enough for real time.
 
-Bitta oraliqni rejalash ≈ 0,1 s davom etadi, shuning uchun real vaqtda ishlatishga yaroqli.
+## 5. Driver models and trips (`generator/sim.py`)
 
-## 5. Haydovchi modellari va safarlar (`generator/sim.py`)
-
-| Profil | Xatti-harakati |
+| Profile | Behaviour |
 |---|---|
-| `das_perfect` | Tavsiyaga aniq amal qiladi. **"Tavsiya bo'yicha yurganda" energiyasi shu safardan olinadi** |
-| `das_follower` | Tavsiyaga 3 s kechikish bilan, ±4 km/soat shovqin bilan amal qiladi. Inersiya tavsiyasining 80 % ini bajaradi. 1–3 ta 1–3 km'lik qismda tavsiyani e'tiborsiz qoldiradi (tezroq yoki sekinroq yuradi) |
-| `experienced` | DAS'siz. Jadvalni biladi: oraliqning o'rtacha kerakli tezligidan ~45 % yuqori tezlikda yuradi, bekatdan 900 m oldin inersiyaga o'tadi |
-| `aggressive` | DAS'siz. Cheklov tezligida yuradi (ba'zan +1,5 km/soat oshirib), inersiyasiz, kech va ~0,6 m/s² bilan tormozlaydi. Eng yomon holat |
+| `das_perfect` | Follows the advice exactly. **The "with advice" energy comes from this trip** |
+| `das_follower` | Follows with a 3 s delay and ±4 km/h drift, coasts in 80 % of coasting sections, ignores the advice on 1–3 stretches of 1–3 km (faster or slower) |
+| `experienced` | No DAS. Knows the timetable: drives ~45 % above the leg's average required speed and starts coasting 900 m before the stop |
+| `aggressive` | No DAS. Drives at the limit (sometimes +1.5 km/h), never coasts, brakes late at ~0.6 m/s². The worst case |
 
-Generatsiya qilingan safarlar:
+Generated trips:
 
-* 8 ta jadval reysi (4 ta yuqoriga, 4 ta pastga) × 4 profil = **32 ta ER9E safari**;
-* **8 ta ekspress** (2+2 haqiqiy ekspress reysi × 2 profil, EMU_REGEN, 5 ta oraliq to'xtash);
-* fasl (qish / yoz / kuz → yordamchi quvvat) va yo'lovchi soni (400–950, eng gavjum soatlarda ko'proq) har xil.
+- 8 regular services (4 each way) × 4 profiles = **32 ER9E trips**;
+- **8 express trips** (2+2 real express services × 2 profiles, EMU_REGEN, 5 intermediate stops);
+- season (winter / summer / autumn → auxiliary power) and passenger load (400–950, more at peak hours) vary.
 
-## 6. Safar ma'lumotlari (`data/`)
+## 6. Trip data (`data/`)
 
-| Fayl | Mazmuni |
+| File | Contents |
 |---|---|
-| `trips_index.csv` | Har bir safar: energiya, tavsiya bo'yicha energiya, tejash imkoniyati (kVt·soat va %), kechikish, maksimal tezlik, cheklovdan oshgan soniyalar |
-| `trips/<id>/telemetry_5s.csv` | **Jonli oqim (har 5 s):** vaqt, km, lat/lon, tezlik, tezlanish, tavsiya etilgan tezlik va rejim (ACCELERATE/CRUISE/COAST/BRAKE), cheklov va sababi, haydovchi rejimi, tortish va tormoz kuchi, tarmoqdan olinayotgan quvvat (kW), jamlangan energiya (tortish, yordamchi, rekuperatsiya), keyingi bekatgacha masofa, rejaga nisbatan kechikish |
-| `trips/<id>/profile_50m.csv` | **Har 50 m:** haqiqiy tezlik, ko'rsatilgan tavsiya, ideal DAS safari tezligi, farq, vaqt va energiya (haqiqiy va ideal) |
-| `trips/<id>/stops.csv` | Har bir bekatdagi hisobot: oraliqda sarflangan energiya va tavsiya rejimidagi energiya, kechikish, o'zbekcha matn |
-| `trips/<id>/summary.json` | Safar xulosasi, tavsiyadan og'ish qismlari (`deviation_sections`: km oralig'i, o'rtacha farq, qo'shimcha kVt·soat), `report_uz`. LLM'ga uzatish uchun tayyor JSON |
-| `schedule.csv` | Har bir reysning bekatma-bekat sintetik jadvali, minimal vaqt, zaxira %, tashtrans'dan farqi |
-| `ml_training_50m.csv` | Barcha safarlarning 50 m'lik qatorlari bitta jadvalda (XGBoost/MLP o'qitish uchun: holat + marshrut → `ref_speed_kmh` / `suggested_kmh`) |
+| `trips_index.csv` | One row per trip: energy, energy with advice, saving potential (kWh and %), delay, top speed, seconds over the limit |
+| `trips/<id>/telemetry_5s.csv` | **Live stream (every 5 s):** time, km, lat/lon, speed, acceleration, advised speed and mode, limit and its reason, driver mode, traction and braking force, catenary power (kW), cumulative energy (traction, auxiliary, regeneration), distance to the next stop, delay against the plan |
+| `trips/<id>/profile_50m.csv` | **Every 50 m:** actual speed, advice shown, ideal DAS trip speed, difference, time and energy (actual and ideal) |
+| `trips/<id>/stops.csv` | Report at every stop: energy of the leg and with the advice, delay, and `report_uz` (driver-facing text in Uzbek) |
+| `trips/<id>/summary.json` | Trip summary, deviation stretches (`deviation_sections`: km range, mean difference, extra kWh), `report_uz`. JSON ready to pass to an LLM |
+| `schedule.csv` | Station-by-station schedule of every service: minimum running time, supplement %, difference from tashtrans |
+| `ml_training_50m.csv` | The 50 m rows of all trips in one table (for XGBoost/MLP training: state + route → `ref_speed_kmh` / `suggested_kmh`) |
 
-Hisobot namunasi (`trips/up_1332_ER9E_das_follower/summary.json`):
+The `report_uz` texts are written in Uzbek on purpose: they are driver-facing output, like the interface.
 
-> Elektrichka safar davomida 1097.2 kVt·soat energiya sarfladi. Iskandar - Barraj oralig'ida (km 57.0–57.4) tizim taklif qilgan tezlikdan o'rtacha 12 km/soat sekinroq yurdi (+4.2 kVt·soat; orqada qolgani uchun keyin kuchliroq tezlanishga to'g'ri keldi). ... Agar taklif qilingan tezlikda yurganda 999.2 kVt·soat sarflagan bo'lar edi (tejash imkoniyati 98.0 kVt·soat, 8.9%). Yakuniy bekatga kechikish 219 s yetib keldi.
+### Results in short (ER9E, 74.89 km, built-in planner)
 
-### Natijalar qisqacha (ER9E, 74,89 km, ichki rejalashtiruvchi)
-
-| Yo'nalish | Profil | Energiya, kVt·soat | Tavsiyaga nisbatan ortiqcha |
+| Direction | Profile | Energy, kWh | Excess over the advice |
 |---|---|---|---|
-| Yuqoriga (Xo'jakent) | das_perfect | 856–1023 | 0 % (etalon) |
+| Up (to Xo'jakent) | das_perfect | 856–1023 | 0 % (baseline) |
 | | das_follower | 1018–1097 | 7–15 % |
 | | experienced | 963–1123 | 9–11 % |
 | | aggressive | 1123–1369 | 24–26 % |
-| Pastga (Toshkent-Janubiy) | das_perfect | 424–536 | 0 % |
+| Down (to Toshkent-Janubiy) | das_perfect | 424–536 | 0 % |
 | | das_follower | 455–708 | 7–23 % |
 | | experienced | 512–644 | 13–19 % |
 | | aggressive | 693–748 | 28–40 % |
 
-Cheklovlar past bo'lgani uchun (eng ko'pi 80 km/soat, oxirgi 24 km 40 km/soat) `aggressive` va `experienced` profillarning ortiqcha sarfi avvalgi versiyadagidan kamaydi.
+With the low limits (80 km/h at most, the last 24 km at 40 km/h) the excess of the `aggressive` and `experienced` profiles is smaller than in the previous version.
 
-* **Ortiqcha sarf faqat motorlar bo'yicha hisoblanadi.** Yordamchi tizimlar (isitish/konditsioner, yoritish, kompressor; 90–170 kVt) poyezd turganda ham ishlaydi va haydash uslubiga bog'liq emas. Shuning uchun "tavsiya bo'yicha" energiya = tavsiya rejimidagi motor energiyasi + shu safarning o'z yordamchi sarfi. Bekatda turish yoki erta yetib kelib kutish hech qachon "ortiqcha" deb hisoblanmaydi.
-* `aggressive` profil eng yomon chegarani ko'rsatadi. Real haydovchilar odatda `experienced` va `das_follower` oralig'ida bo'ladi. Adabiyotda DAS bilan odatda 10–30 % tejash qayd etiladi.
-* "Tejash imkoniyati" biroz manfiy bo'lishi mumkin. Sababi: etalon matematik optimum emas, balki rejaga amal qilgan simulyatsiya qilingan haydovchi.
+- **Excess is measured on motor energy only.** Auxiliary systems (heating/air conditioning, lighting, compressor; 90–170 kW) run while the train stands too and do not depend on how it is driven. So "with advice" = the motor energy of the advised trip + this trip's own auxiliary energy. Standing at a station or arriving early and waiting is never counted as excess.
+- `aggressive` is the worst case. Real drivers usually sit between `experienced` and `das_follower`. The literature reports 10–30 % savings with DAS.
+- The saving potential can be slightly negative, because the baseline is a simulated driver following the plan, not a mathematical optimum.
 
-## 7. Cheklovlar va keyingi qadam
+## 7. Limitations and next steps
 
-* Tezlik cheklovlari RL ma'lumotlaridan olingan. ERL README sida ular "haydovchining o'lchangan tezligi bo'lishi mumkin" deyilgan, bu hali tasdiqlanmagan. ER9E qarshilik koeffitsiyentlari va yordamchi quvvat — baholangan qiymatlar. Haqiqiy tezlik varaqasi, poyezd tezlik yozuvlari (KLUB/registrator) va hisoblagich ma'lumoti bilan kalibrlash kerak (`rolling_stock.json` dagi `resistance_w0`, `traction_efficiency`, `aux_power_kW`).
-* Modelda shamol, kontakt tarmoq kuchlanishining tushishi, signallar va oldindagi poyezd yo'q. Maqoladagi moving-block variant 5 keyinchalik qo'shilishi mumkin.
-* EMU_REGEN parametrlari taxminiy, rasmiy texnik pasport kelganda almashtirilishi kerak.
-* Ilova sozlamalari hozircha faqat shu qurilmada (brauzer xotirasida) saqlanadi. Bir nechta administrator uchun server (API va ma'lumotlar bazasi) kerak bo'ladi.
+- Speed limits come from the RL dataset. The ERL README says they may be measured driver speeds; this is not confirmed. ER9E resistance coefficients and auxiliary power are estimates. Calibrate with the official speed order, train recorder data (KLUB) and meter data (`resistance_w0`, `traction_efficiency`, `aux_power_kW` in `rolling_stock.json`).
+- The model has no wind, catenary voltage drop, signals or train ahead. Moving-block variant 5 from the paper could be added later.
+- EMU_REGEN parameters are estimates until the official specification is available.
+- App settings are stored only on the device (browser storage). Several administrators would need a server (API and database).
 
-## 8. RL model tavsiyasi (v2) · RL advice
+## 8. RL model advice
 
-Simulyatordagi tavsiya etilgan tezlik endi [ERL](https://github.com/newuu-se/ERL) RL modeli rejasidan olinadi. Eski ichki rejalashtiruvchi safar sozlamalarida ("Advice source") qoladi. Oldingi versiyalar: `backups/elektrichka-v1-before-rl-2026-11-30.zip`, `backups/elektrichka-v2-rl-before-real-route-2026-11-30.zip`.
+The advised speed in the simulator comes from the [ERL](https://github.com/newuu-se/ERL) reinforcement-learning model. The built-in planner stays available in the trip settings ("Advice source"). Earlier versions are kept locally in `backups/` (not in the repository).
 
-```
+```bash
 python3 -I generator/import_rl.py .
 ```
 
-* Kirish: `data/rl/original/result_50m.csv` — modelning chiqishi (o'qitishda ishlatilmaydi). Tavsiya shu fayldagi `suggested_kmh` dan olinadi. `speed_plan_50m.xlsx` dan faqat drive/coast belgisi va RL poyezd tezligi olinadi. Fayllar o'zgartirilmaydi.
-* Chiqish: `data/rl/rl_plan_50m.csv`, `web/public/data/rl_plan.json` va `data/rl/health_report.md` (tekshiruv natijasi).
-* v3 dan boshlab bizning marshrut RL masofalari va cheklovlarida qurilgan, shuning uchun RL qatorlari to'g'ridan-to'g'ri o'z joyiga tushadi (ko'chirish yo'q, 24 ta bekat aynan mos).
-* Ekrandagi tavsiya bekatlar orasida — modelning shu 50 m qatordagi qiymati, hech qanday tekislash yoki cheklovsiz.
-* **Bekatda to'xtashni tizim boshqaradi, model emas** (bekatlar va turish vaqtlari o'zgarib turadi). Poyezd keyingi bekat uchun tormozlashni boshlashi kerak bo'lganda (tormoz yo'li 0,5 m/s² da + 5 s + 50 m), tavsiya tizimning tormoz egri chizig'iga o'tadi va poyezd to'xtaguncha shunday qoladi. Turish va jo'nash vaqtini ham tizim belgilaydi. Jo'nagandan keyin yana model ishlaydi. Ekranda: "Station approach · system", "Dwell · system".
-* "Tavsiya bo'yicha" energiya — modelning harakatini takrorlagan haydovchi: model motor bilan yurgan joyda uning tezligiga, motorsiz joyda motorni o'chiradi. RL faylidagi kVt·soat boshqa simulyatordan (NeTrainSim) olingan, shuning uchun to'g'ridan-to'g'ri solishtirilmaydi.
-* Ekranda buyruq matnlari ("tezlikni oshiring" va hokazo) yo'q: faqat tavsiya etilgan tezlik, hozirgi tezlik va ular orasidagi farq ko'rsatiladi. Standart til — ingliz tili.
+- Input: `data/rl/original/result_50m.csv`, the model's output (not used for training). The advice is its `suggested_kmh`. From `speed_plan_50m.xlsx` only the drive/coast flag and the RL train's speed are taken. The files are not modified.
+- Output: `data/rl/rl_plan_50m.csv`, `web/public/data/rl_plan.json` and `data/rl/health_report.md` (what was checked and what is wrong in the inputs).
+- The route is built on the RL distances and limits, so the RL rows fall directly in place (no remapping; all 24 stations match).
+- Between stops the advice is the model's value for the current 50 m row, with no smoothing or caps.
+- **Stops are controlled by the system, not the model** (stations and dwell times change). Once the train has to start braking for the next stop (braking distance at 0.5 m/s² + 5 s + 50 m), the advice switches to the system's braking curve until the train stands. The dwell and the departure are the system's too. After departure the model takes over again. On screen: "Station approach · system" and "Dwell · system".
+- "With advice" energy is a driver doing what the model does: drive to its speed where it drives, motors off where it coasts, and stop as the system advises. The kWh in the RL files come from another simulator (NeTrainSim) and are not compared directly.
+- The model (PPO on NeTrainSim) outputs a notch (0–8) every 15 s from 9 inputs; it knows no stations or timetable, so following it the train runs behind schedule. Fixing that is up to the model team. The goal here is to connect the simulator to the model in real time later.
 
-Ma'lumot litsenziyasi: geometriya © OpenStreetMap hissadorlari (ODbL). Balandlik — NASA SRTM.
+Data licences: geometry © OpenStreetMap contributors (ODbL). Elevation: NASA SRTM.
