@@ -1,7 +1,7 @@
 /** Explanations behind the (i) buttons: one plain sentence on what it is, then 1–3 short lines on how it is worked out. */
 export type InfoKey =
   | "advice" | "limit" | "nextStop" | "punct" | "energy" | "section"
-  | "kpiUsed" | "kpiRef" | "kpiSaving" | "kpiFinal" | "breakdown" | "energyChart" | "speedChart" | "byStation" | "deviations";
+  | "kpiUsed" | "kpiRef" | "kpiSaving" | "kpiFinal" | "breakdown" | "energyChart" | "speedChart" | "byStation" | "deviations" | "realTrip";
 export interface Info { title: string; what: string; how: string[] }
 
 export const INFO_UZ: Record<InfoKey, Info> = {
@@ -45,12 +45,12 @@ export const INFO_UZ: Record<InfoKey, Info> = {
   kpiUsed: {
     title: "Sarflandi",
     what: "Butun safarda sarflangan tok.",
-    how: ["kVt·soat/km — har kilometrga o'rtacha sarf."],
+    how: ["kVt·soat/km — har kilometrga o'rtacha sarf.", "RL modelida — haqiqiy qatnov: poyezdda yozilgan tezliklar NeTrainSim da hisoblangan."],
   },
   kpiRef: {
     title: "Tavsiya bo'yicha",
     what: "Tavsiyaga to'liq amal qilinganda qancha tok sarflanardi.",
-    how: ["Xuddi shu reys tavsiya bo'yicha yuradigan haydovchi bilan hisoblanadi."],
+    how: ["Xuddi shu reys tavsiya bo'yicha yuradigan haydovchi bilan hisoblanadi.", "RL modelida — modelning o'z yurishi (NeTrainSim), fayldagi energiya aynan shunday."],
   },
   kpiSaving: {
     title: "Tejash imkoniyati",
@@ -85,6 +85,16 @@ export const INFO_UZ: Record<InfoKey, Info> = {
     title: "Bekatlar bo'yicha",
     what: "Har bir oraliqdagi sarf: haqiqiy va tavsiya bilan.",
     how: ["Qizil raqam — ortiqcha sarf, ✓ — tejamkor."],
+  },
+  realTrip: {
+    title: "Model va haqiqiy qatnov",
+    what: "Model bilan haqiqiy poyezd qatnovining NeTrainSim dagi energiyasi.",
+    how: [
+      "Haqiqiy qatnov — poyezdda yozib olingan tezliklar NeTrainSim ga berilgan va energiya shu yerda hisoblangan.",
+      "Model — RL modelning o'z yurishi, xuddi shu simulyatorda.",
+      "Ikkalasida ham faqat motor energiyasi bor. Bekatga jo'nash vaqtigacha yetib kelsa — o'z vaqtida, erta kelsa kutadi.",
+      "Haqiqiy qatnovning yo'li 75,0 km: bekatlari biznikiga moslab joylashtirilgan.",
+    ],
   },
   deviations: {
     title: "Tavsiyadan og'ilgan joylar",
@@ -128,11 +138,11 @@ export const INFO_EN: Record<InfoKey, Info> = {
     what: "The result for the section from the previous station to this one.",
     how: ["Excess = used on this section − what it would be with the advice.", "Only motor energy is compared."],
   },
-  kpiUsed: { title: "Used", what: "Power used over the whole trip.", how: ["kWh/km — the average per kilometre."] },
+  kpiUsed: { title: "Used", what: "Power used over the whole trip.", how: ["kWh/km — the average per kilometre.", "With the RL model — the real trip: the speeds recorded on the train, computed in NeTrainSim."] },
   kpiRef: {
     title: "With the advice",
     what: "How much power the trip would use if the advice were followed fully.",
-    how: ["The same service is simulated with a driver who follows the advice."],
+    how: ["The same service is simulated with a driver who follows the advice.", "With the RL model — the model's own run (NeTrainSim), its energy exactly as in the file."],
   },
   kpiSaving: {
     title: "Saving potential",
@@ -160,6 +170,16 @@ export const INFO_EN: Record<InfoKey, Info> = {
     how: ["Black — actual, amber — advice, red zone — not allowed.", "The closer black stays to amber, the more efficient."],
   },
   byStation: { title: "By station", what: "Energy on each section: actual and with the advice.", how: ["A red number is excess, ✓ means efficient."] },
+  realTrip: {
+    title: "Model vs the real trip",
+    what: "The energy of the model and of the real train's trip, both in NeTrainSim.",
+    how: [
+      "Real trip — the speeds recorded on the train, run through NeTrainSim, which computes the energy.",
+      "Model — the RL model's own run in the same simulator.",
+      "Both hold motor energy only. A stop is on time if the train gets there by its departure time; early, it waits.",
+      "The real trip's track is 75.0 km; its stations are aligned with ours.",
+    ],
+  },
   deviations: {
     title: "Where the driver deviated",
     what: "Places where the driver went noticeably faster or slower than advised.",

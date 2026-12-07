@@ -58,6 +58,12 @@ export default function TripPicker({ open, onClose }: { open: boolean; onClose: 
         <p className="hint">{T.advisorHint}</p>
       </fieldset>
 
+      {trip.advisor === "rl" && data?.rl?.driver_totals ? (
+      <fieldset className="pick">
+        <legend>{T.driverLegend}</legend>
+        <p className="hint">{T.rtDriverHint}</p>
+      </fieldset>
+      ) : (
       <fieldset className="pick">
         <legend>{T.driverLegend}</legend>
         <div className="drivers">
@@ -69,6 +75,7 @@ export default function TripPicker({ open, onClose }: { open: boolean; onClose: 
           ))}
         </div>
       </fieldset>
+      )}
 
       <fieldset className="pick">
         <legend>{T.trainLegend}</legend>

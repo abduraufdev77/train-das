@@ -31,10 +31,16 @@ export interface Timetable { version: number; source?: string; stations: Station
 /** Where the advised speed comes from: the RL model's plan or the built-in timetable planner. */
 export type Advisor = "rl" | "planner";
 /** RL speed plan for one direction on our 50 m grid (s = that direction's own distance from its first station). */
-export interface RlPlanDir { sug: number[]; v: (number | null)[]; coast: number[]; t: number[]; e: number[]; limit: number[] }
+export interface RlPlanDir {
+  sug: number[]; v: (number | null)[]; coast: number[]; t: number[]; e: number[]; limit: number[];
+  /** NeTrainSim driver: the real trip's recorded speeds run through NeTrainSim (speed km/h, time s, running kWh) */
+  driver?: { v: number[]; t: number[]; e: number[] };
+}
 export interface RlPlan {
   source: string; step_m: number; rl_track_m: number; stations_matched?: number; stations_not_in_rl: string[];
   rl_totals: Record<Direction, { time_s: number; energy_kwh: number }>;
+  driver_source?: string;
+  driver_totals?: Record<Direction, { time_s: number; energy_kwh: number; track_m: number }>;
   up: RlPlanDir; down: RlPlanDir;
 }
 
@@ -64,6 +70,8 @@ export interface LegResult {
   energy: number; motor: number;
   /** following the advice: the reference motor energy + the same auxiliary energy (aux is not driving waste) */
   refEnergy: number; refMotor: number; minRun: number; schedRun: number; feasible: boolean;
+  /** delay of the advice run at this stop, s */
+  refArrDelay: number;
 }
 export interface ProfilePoint {
   s: number; km: number; leg: string; v: number; sug: number; ref: number; limit: number; grade: number;
@@ -83,6 +91,10 @@ export interface TripSummary {
   energy: number; refEnergy: number; traction: number; aux: number; regen: number;
   saving: number; savingPct: number; arrivalDelay: number; distanceKm: number; maxSpeed: number;
   overspeedSeconds: number; replans: number; massT: number; kwhPerKm: number; reportUz: string;
+  /** stops reached late (actual / with advice) and the advice run's delay at the final stop, s */
+  lateStops: number; refLateStops: number; refArrivalDelay: number;
+  /** RL mode: both runs are replays of NeTrainSim recordings (model / real trip), motor energy only */
+  replay: boolean;
 }
 export interface SimResult {
   req: Omit<SimRequest, "route" | "stock" | "stations" | "rl">;

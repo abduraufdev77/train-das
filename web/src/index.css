@@ -295,6 +295,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 .k.act::before { background: var(--ink); }
 .k.sug::before { background: var(--amber); }
 .k.ref::before { background: var(--green); }
+.k.mdl::before { background: var(--blue); }
+.k.drv::before { background: repeating-linear-gradient(90deg, #8a9691 0 5px, transparent 5px 8px); }
 .k.zone::before { background: #f6c9c4; height: 10px; border-radius: 3px; }
 .k.waste::before { background: #f6c9c4; height: 10px; border-radius: 3px; }
 .chart { width: 100%; background: var(--bg); border-radius: 12px; overflow: hidden; }
@@ -309,6 +311,9 @@ button:disabled { opacity: 0.5; cursor: default; }
 .chart .limit { fill: none; stroke: var(--red); stroke-width: 1.5; }
 .chart .sug { fill: none; stroke: var(--amber); stroke-width: 3.5; stroke-linejoin: round; stroke-linecap: round; }
 .chart .act { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
+.chart .drv { fill: none; stroke: #8a9691; stroke-width: 2; stroke-dasharray: 5 4; stroke-linejoin: round; }
+.chart .mdl { fill: none; stroke: var(--blue); stroke-width: 2.2; stroke-linejoin: round; }
+.chart .stop { stroke: #dfe5e3; stroke-width: 1; stroke-dasharray: 2 3; }
 .chart .ref { fill: none; stroke: var(--green); stroke-width: 2.4; stroke-dasharray: 6 4; }
 .chart .waste { fill: #f6c9c4; opacity: 0.8; }
 .chart .now { stroke: var(--teal); stroke-width: 1.5; stroke-dasharray: 3 3; }
@@ -344,6 +349,12 @@ button:disabled { opacity: 0.5; cursor: default; }
 .kpi span { font-size: 13px; color: var(--muted); font-weight: 500; }
 .kpi b { font-family: var(--f-num); font-size: 38px; line-height: 1.05; }
 .kpi small { font-size: 12.5px; color: var(--muted); }
+.rt-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; margin: 4px 0 10px; }
+.rt-nums > div { background: var(--bg); border-radius: 12px; padding: 10px 12px; display: grid; gap: 1px; }
+.rt-nums span { font-size: 12.5px; color: var(--muted); font-weight: 500; }
+.rt-nums b { font-family: var(--f-num); font-size: 28px; line-height: 1.05; }
+.rt-nums small { font-size: 12px; color: var(--muted); }
+.rt-nums .pos b { color: var(--green); } .rt-nums .neg b { color: #b45f00; }
 .kpi.pos { background: #e8f6ee; } .kpi.pos b { color: var(--green); }
 .kpi.neg { background: #fff4e0; } .kpi.neg b { color: #b45f00; }
 .report-text { font-size: 15px; line-height: 1.6; margin: 0 0 14px; }

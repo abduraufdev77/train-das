@@ -201,12 +201,17 @@ The advised speed in the simulator comes from the [ERL](https://github.com/newuu
 python3 -I generator/import_rl.py .
 ```
 
-- Input: `data/rl/original/result_50m.csv`, the model's output (not used for training). The advice is its `suggested_kmh`. From `speed_plan_50m.xlsx` only the drive/coast flag and the RL train's speed are taken. The files are not modified.
+- Inputs (in `data/rl/original/`, not modified):
+  - `speed_plan_50m.xlsx`: the model's best run in NeTrainSim, one row per 50 m: its speed, time, drive/coast and the energy of each 50 m step (forward 702.7 kWh, return 131.2 kWh).
+  - `result_50m.csv`: the same run in the ML schema; the advice is its `suggested_kmh`. Hand-made files can contain mistakes, so the health report checks it against the xlsx.
+  - `energy_per_50m_oct-2026.xlsx`: **the real trip**: the speeds recorded on the real train, run through NeTrainSim (forward 864.9 kWh, return 565.0 kWh). Its track is 75.0 km and its stations sit 300–400 m from ours, so it is aligned stop by stop using its speed dips.
 - Output: `data/rl/rl_plan_50m.csv`, `web/public/data/rl_plan.json` and `data/rl/health_report.md` (what was checked and what is wrong in the inputs).
-- The route is built on the RL distances and limits, so the RL rows fall directly in place (no remapping; all 24 stations match).
-- Between stops the advice is the model's value for the current 50 m row, with no smoothing or caps.
-- **Stops are controlled by the system, not the model** (stations and dwell times change). Once the train has to start braking for the next stop (braking distance at 0.5 m/s² + 5 s + 50 m), the advice switches to the system's braking curve until the train stands. The dwell and the departure are the system's too. After departure the model takes over again. On screen: "Station approach · system" and "Dwell · system".
-- "With advice" energy is a driver doing what the model does: drive to its speed where it drives, motors off where it coasts, and stop as the system advises. The kWh in the RL files come from another simulator (NeTrainSim) and are not compared directly.
-- The model (PPO on NeTrainSim) outputs a notch (0–8) every 15 s from 9 inputs; it knows no stations or timetable, so following it the train runs behind schedule. Fixing that is up to the model team. The goal here is to connect the simulator to the model in real time later.
+- `python3 -I generator/complete_result_csv.py .` writes `data/rl/result_50m_completed.csv`: the latest CSV with its empty columns filled from the two xlsx files (`ref_time_s`, `ref_speed_kmh`, `das_advice` from the model; the real trip's `time_s` from energy_per_50m) and the down rows' own elevation, leg and distance to the next stop. `result_50m_completed.md` lists every change and what is still open.
+- **The simulator replays these runs; it does not simulate them.** "With advice" is the model's own run and "Used" is the real trip, so at the end of the trip the numbers are exactly the files' (702.7 vs 864.9 kWh forward, motor energy only). At every moment the train is where the recording puts it at that running time, with the recorded speed and energy.
+- **Timetable rule:** a stop is on time if the train gets there by its **departure** time. Arriving early it waits (standing uses no motor energy); arriving late it leaves at once. The goal is both: never late, and the least energy.
+- On the 07:46 forward run the model saves 162 kWh (19 %) but is late at 12 of 23 stops (2:07 at Xo'jakent), and the real trip is late at 22 of 23 stops (0:23 at Xo'jakent). The model was trained against one whole-trip deadline with no stations, so it is early on the first half and late on the second. Fixing that (deadlines per stop) is up to the model team.
+- Neither recording stands at stations: both slow to about 5–20 km/h at each stop and go on, with no dwell.
+- The viewer's "on time" means the whole trip fits one deadline (7656 s ≤ 7680 s). Running straight through, the model passes every stop ahead of its departure time and reaches Xo'jakent 6.5 min early. It becomes late only because a train may not leave a stop before its departure time: the time it gains on the first half is lost waiting, and after Chirchiq its legs are slower than the timetable allows.
+- The built-in planner mode still simulates the physics itself (with auxiliary energy, stops and driver styles).
 
 Data licences: geometry © OpenStreetMap contributors (ODbL). Elevation: NASA SRTM.

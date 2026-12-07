@@ -1,13 +1,13 @@
 import { Link } from "react-router-dom";
 import { useState } from "react";
-import { EnergyChart, LegSpeedChart } from "../components/Charts";
+import { EnergyChart, LegSpeedChart, RouteCompareChart } from "../components/Charts";
 import { useApp } from "../store";
 import { clock, fmt, mmss } from "../lib/format";
 import { useT } from "../lib/i18n";
 import InfoTip from "../components/InfoTip";
 
 export default function ReportPage() {
-  const { result: res, timetable } = useApp();
+  const { result: res, timetable, data } = useApp();
   const [leg, setLeg] = useState(0);
   const T = useT();
   if (!res || !timetable) {
@@ -24,6 +24,15 @@ export default function ReportPage() {
   const first = res.schedule[0], last = res.schedule[res.schedule.length - 1];
   const maxLeg = Math.max(...res.legs.map((l) => Math.max(l.energy, l.refEnergy)));
   const good = S.saving <= 0.5;
+  // RL mode: the model's own NeTrainSim run vs the real trip (recorded speeds run through NeTrainSim)
+  const dir = res.req.run.direction;
+  const plan = res.req.advisor === "rl" ? data?.rl?.[dir] : undefined;
+  const replay = S.replay && !!plan?.driver;
+  const nStops = res.legs.length;
+  const punct = (d: number, n: number) => `${d > 0 ? `+${mmss(d)}` : T.onTime} · ${T.rtLateStops(n, nStops)}`;
+  const status = (d: number) => (d > 0 ? T.sLate(d) : T.onTime);
+  // replay: a stop is late as soon as the train gets there after its departure time
+  const tol = S.replay ? 0 : 30;
 
   return (
     <div className="page report">
@@ -32,7 +41,7 @@ export default function ReportPage() {
         <h1>{first.name} → {last.name}</h1>
         <p className="meta">
           {clock(first.dep ?? 0, false)}–{clock(last.arr ?? 0, false)} · {res.req.run.service === "express" ? T.express : T.regularRun} ·{" "}
-          {T.stock[res.req.stockId]} · {T.drivers[res.req.driver].title} · {T.passengersN(res.req.passengers)} · {T.season[res.req.season]}
+          {T.stock[res.req.stockId]} · {replay ? T.rtDriver : T.drivers[res.req.driver].title} · {T.passengersN(res.req.passengers)} · {T.season[res.req.season]}
         </p>
       </header>
 
@@ -44,8 +53,8 @@ export default function ReportPage() {
           <b>{good ? "✓" : `${fmt(S.savingPct, 1)}%`}</b>
           <small>{good ? T.kpiFollowed : T.kpiExtra(fmt(S.saving, 0))}</small>
         </div>
-        <div className="kpi"><span className="with-info">{T.kpiFinal}<InfoTip k="kpiFinal" /></span><b>{S.arrivalDelay > 30 ? `+${mmss(S.arrivalDelay)}` : S.arrivalDelay < -30 ? `−${mmss(S.arrivalDelay)}` : "0:00"}</b>
-          <small>{S.arrivalDelay > 30 ? T.late : S.arrivalDelay < -30 ? T.early : T.onTime}</small></div>
+        <div className="kpi"><span className="with-info">{T.kpiFinal}<InfoTip k="kpiFinal" /></span><b>{S.arrivalDelay > tol ? `+${mmss(S.arrivalDelay)}` : S.arrivalDelay < -30 ? `−${mmss(S.arrivalDelay)}` : "0:00"}</b>
+          <small>{S.arrivalDelay > tol ? T.late : S.arrivalDelay < -30 ? T.early : T.onTime}</small></div>
       </section>
 
       <section className="card">
@@ -72,6 +81,22 @@ export default function ReportPage() {
         <p className="chart-note">{T.wasteNote}</p>
       </section>
 
+      {replay && plan?.driver && (
+        <section className="card">
+          <h2 className="with-info">{T.realTrip}<InfoTip k="realTrip" /></h2>
+          <div className="rt-nums">
+            <div className={S.refArrivalDelay > 0 ? "neg" : "pos"}><span>{T.rtModel}</span><b>{fmt(S.refEnergy, 1)}</b>
+              <small>{T.kwh}</small><small>{punct(S.refArrivalDelay, S.refLateStops)}</small></div>
+            <div className={S.arrivalDelay > 0 ? "neg" : "pos"}><span>{T.rtDriver}</span><b>{fmt(S.energy, 1)}</b>
+              <small>{T.kwh}</small><small>{punct(S.arrivalDelay, S.lateStops)}</small></div>
+          </div>
+          <div className="legend"><span className="k mdl">{T.rtModelLine}</span><span className="k drv">{T.rtDriverLine}</span></div>
+          <RouteCompareChart model={plan.v} driver={plan.driver.v} length={res.trackLength}
+            stops={res.schedule.map((s) => ({ s: s.s, name: s.name }))} />
+          <p className="chart-note">{T.rtNote}</p>
+        </section>
+      )}
+
       <section className="card">
         <h2 className="with-info">{T.speedByLeg}<InfoTip k="speedChart" /></h2>
         <label className="leg-select">
@@ -80,8 +105,9 @@ export default function ReportPage() {
             {res.legs.map((l, i) => <option key={i} value={i}>{names[l.from]} → {names[l.to]}</option>)}
           </select>
         </label>
-        <div className="legend"><span className="k act">{T.actualSpeed}</span><span className="k sug">{T.systemAdvice}</span><span className="k zone">{T.forbidden}</span></div>
-        <LegSpeedChart res={res} legIndex={Math.min(leg, res.legs.length - 1)} height={220} />
+        <div className="legend"><span className="k act">{T.actualSpeed}</span><span className="k sug">{T.systemAdvice}</span>
+          {plan?.driver && <span className="k drv">{T.rtDriverLine}</span>}<span className="k zone">{T.forbidden}</span></div>
+        <LegSpeedChart res={res} legIndex={Math.min(leg, res.legs.length - 1)} height={220} drv={plan?.driver?.v} step={data?.rl?.step_m} />
       </section>
 
       <section className="card">
@@ -101,8 +127,9 @@ export default function ReportPage() {
                   <i className="ref" style={{ width: `${(100 * l.refEnergy) / maxLeg}%` }}><span>{fmt(l.refEnergy, 1)}</span></i>
                 </div>
                 <div className="leg-meta">
-                  {clock(l.depActual, false)} → {clock(l.arrActual)} · {l.arrDelay > 15 ? T.sLate(l.arrDelay) : l.arrDelay < -15 ? T.sEarly(-l.arrDelay) : T.onTime}
-                  {!l.feasible && <span className="warn"> · {T.infeasible(mmss(l.schedRun), mmss(l.minRun))}</span>}
+                  {clock(l.depActual, false)} → {clock(l.arrActual)} · {l.arrDelay > (replay ? 0 : 15) ? T.sLate(l.arrDelay) : l.arrDelay < -15 ? T.sEarly(-l.arrDelay) : T.onTime}
+                  {replay && <> · {T.rtModel}: {status(l.refArrDelay)}</>}
+                  {!l.feasible && !replay && <span className="warn"> · {T.infeasible(mmss(l.schedRun), mmss(l.minRun))}</span>}
                 </div>
               </li>
             );

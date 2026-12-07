@@ -9,6 +9,9 @@ Inputs  (kept unchanged in data/rl/original/):
   result_50m.csv       THE SOURCE: the RL model's output in the ML schema (not training data). The advised
                        speed shown in the simulator is its suggested_kmh, unchanged (held per 50 m row).
   speed_plan_50m.xlsx  optional: adds the model's drive/coast flag and the RL train's own speed
+  energy_per_50m_oct-2026.xlsx  optional: the NeTrainSim driver, i.e. the real trip's recorded speeds run
+                       through NeTrainSim (sheets Forward / Return, 50 m rows on the 75.0 km oct-2026 track);
+                       aligned with our stations by its speed dips, added as driver_* columns
 
 Outputs:
   data/rl/rl_plan_50m.csv          the plan on OUR track: 50 m grid in each direction's own distance
@@ -171,6 +174,43 @@ def nearest(rows, d, key):
     return rows[i][key]
 
 
+# ------------------------------------------------------------------ NeTrainSim driver (real trip)
+DRIVER_FILE = "energy_per_50m_oct-2026.xlsx"
+DRIVER_E_COL = "Energy consumption without regenerative braking if train moves with this speed (kWh)"
+
+
+def driver_rows(rows):
+    """One sheet of the driver xlsx: 50 m rows on the oct-2026 track (own travel distance) + the 'Total' row."""
+    out, total = [], None
+    for r in rows:
+        if str(r.get("Simulation time (s)", "")).strip().lower() == "total":
+            total = num(r.get(DRIVER_E_COL))
+            continue
+        out.append({"d": num(r["Distance (m)"]), "t": num(r["Simulation time (s)"]),
+                    "v": num(r["Speed (km/h)"]), "e": num(r[DRIVER_E_COL])})
+    # running energy at each row start; one extra point closes the last 50 m cell
+    cum = 0.0
+    for x in out:
+        x["ecum"] = cum
+        cum += x["e"]
+    last = out[-1]
+    out.append({"d": last["d"] + STEP, "t": last["t"] + STEP / max(last["v"] / 3.6, 0.5),
+                "v": last["v"], "e": 0.0, "ecum": cum})
+    return out, total
+
+
+def driver_stops(rows, ours_s, L):
+    """The driver track is ~75 km and its stations sit a few hundred metres from ours. The recorded speed dips at
+    every stop, so each of our stops is matched to the slowest driver row within 700 m of its length-scaled position."""
+    Ld = rows[-1]["d"]
+    dips = []
+    for p in ours_s[1:-1]:
+        q = p * Ld / L
+        cand = [x for x in rows if abs(x["d"] - q) <= 700]
+        dips.append(min(cand, key=lambda x: x["v"])["d"])
+    return [0.0] + dips + [Ld]
+
+
 # ------------------------------------------------------------------ health checks
 def check_plan(name, rows, total):
     out = []
@@ -199,27 +239,42 @@ def check_plan(name, rows, total):
     return out
 
 
-def check_result_csv(rows, sheets):
+def check_result_csv(rows, sheets, extra=(), drv_totals=None):
     """result_50m.csv is the RL model's OUTPUT written in the ML schema (it is not training data).
-    Part 1 checks the model's own columns against the xlsx; part 2 the context columns around them."""
+    Part 1 checks the model's own columns against the xlsx; part 2 the other columns around them."""
     out = []
     ok = lambda c, txt: out.append(("OK " if c else "BAD") + " " + txt)  # noqa: E731
     by = defaultdict(list)
     for r in rows:
         by[r["direction"]].append(r)
     up, dn = by["up"], by["down"]
-    out.append(f"INFO {len(rows)} rows, trips {', '.join(sorted(set(r['trip_id'] for r in rows)))}; "
+    out.append(f"INFO {len(rows)} model rows, trips {', '.join(sorted(set(r['trip_id'] for r in rows)))}; "
                f"{len(rows[0])} columns, the same as data/ml_training_50m.csv")
+    if extra:
+        out.append(f"INFO {len(extra)} more rows have no model values (" +
+                   ", ".join(f"{r['direction']} {r['s_m']} m" for r in extra) + "): past the model's last row, skipped")
     out.append("")
     out.append("**Model output columns** (what the simulator relies on):")
-    cols = [("suggested_kmh", "sug", 0.051, 1), ("time_s", "t", 1.01, 1), ("ref_energy_kwh", "e", 0.0011, 1),
-            ("limit_kmh", "limit", 0.051, 1), ("gradient_permille", "grade", 0.011, 1)]
-    for c, k, tol, _ in cols:
+    for c, k, tol in [("suggested_kmh", "sug", 0.051), ("time_s", "t", 1.01), ("ref_energy_kwh", "e", 0.0011),
+                      ("gradient_permille", "grade", 0.011)]:
         diff = {d: sum(abs(float(r[c]) - p[k]) > tol for r, p in zip(by[d], sheets[d])) for d in ("up", "down")}
         ok(not any(diff.values()), f"{c} equals the xlsx in both directions (differs in {diff['up']} up / {diff['down']} down rows)")
     re_ = [float(r["ref_energy_kwh"]) for r in up]
-    out.append(f"NOTE ref_energy_kwh holds the model's energy per 50 m step (sum {sum(re_):.1f} kWh up), "
-               "not a running total as in ml_training_50m.csv")
+    out.append(f"NOTE ref_energy_kwh holds the model's energy per 50 m step (sum {sum(re_):.2f} kWh up, "
+               f"{sum(float(r['ref_energy_kwh']) for r in dn):.2f} kWh down), not a running total")
+    # limits: up as in the xlsx; down should be the up zones seen from the other end of the 74.889 km track
+    up_lim = sheets["up"]
+    L = float(up[-1]["s_m"]) + float(up[-1]["dist_to_next_stop_m"])   # the RL terminal, 74 889 m
+    def mirror(sd):
+        c = L - (sd + STEP / 2)
+        return held(up_lim, c)["limit"]
+    diff_up = sum(abs(float(r["limit_kmh"]) - p["limit"]) > 0.05 for r, p in zip(up, sheets["up"]))
+    ok(diff_up == 0, f"limit_kmh (up) equals the xlsx ({diff_up} rows differ)")
+    csv_m = sum(abs(float(r["limit_kmh"]) - mirror(float(r["s_m"]))) > 0.05 for r in dn)
+    xl_m = sum(abs(p["limit"] - mirror(p["d"])) > 0.05 for p in sheets["down"])
+    xl_c = sum(abs(float(r["limit_kmh"]) - p["limit"]) > 0.05 for r, p in zip(dn, sheets["down"]))
+    ok(csv_m <= xl_m, f"limit_kmh (down) is the up zones mirrored: {csv_m} rows off the mirror (the xlsx Return sheet: {xl_m}); "
+       f"it differs from the xlsx in {xl_c} rows, the zone ends 100 m apart")
     out.append("")
     out.append("**Other columns** (not used by the simulator):")
     for c in ("das_advice", "ref_speed_kmh", "ref_time_s"):
@@ -227,34 +282,19 @@ def check_result_csv(rows, sheets):
     for c in ("speed_kmh", "energy_kwh", "elevation_m", "leg", "dist_to_next_stop_m"):
         same = sum(a[c] == b[c] for a, b in zip(up, dn))
         ok(same < len(dn) * 0.5, f"down rows have their own {c} ({same} of {len(dn)} rows are a copy of the up rows)")
-    starts, prev = [], None
-    for r in up:
-        if r["leg"] != prev:
-            starts.append(float(r["s_m"]))
-            prev = r["leg"]
-    bad_rows = 0
-    for r in up:
-        e = float(r["s_m"]) + float(r["dist_to_next_stop_m"])
-        nxt = next((s for s in starts if s > float(r["s_m"])), None)
-        if nxt is not None and abs(e - nxt) > 60:
-            bad_rows += 1
-    ok(bad_rows == 0, f"dist_to_next_stop_m points at the end of its leg ({bad_rows} rows point elsewhere, "
-       "e.g. the first row of ST03-ST04 says 2141 m to the stop at 10650 m)")
-    diff = sum(abs(float(r["speed_kmh"]) - p["v"]) > 0.11 for r, p in zip(up, sheets["up"]))
-    rt = []
-    for a, b in zip(up, up[1:]):
-        v = (float(a["speed_kmh"]) + float(b["speed_kmh"])) / 2 / 3.6
-        if v > 1:
-            rt.append((float(b["time_s"]) - float(a["time_s"])) * v / STEP)
-    ok(diff == 0 and 0.95 < st.median(rt) < 1.05, f"speed_kmh matches the model's train speed ({diff} of {len(up)} up rows "
-       f"differ from the xlsx; with time_s it gives median Δt·v/50 m = {st.median(rt):.3f})")
-    e = [float(r["energy_kwh"]) for r in up]
-    ok(min(e) >= 0, f"energy_kwh is never negative ({sum(x < 0 for x in e)} negative values, per 50 m step, sum "
-       f"{sum(e):.1f} kWh vs the model's {sum(re_):.1f} kWh; ER9E has no regenerative braking)")
+    for d, rr in (("up", up + [r for r in extra if r["direction"] == "up"]), ("down", dn + [r for r in extra if r["direction"] == "down"])):
+        e = [num(r["energy_kwh"]) for r in rr]
+        miss = sum(x is None for x in e)
+        e = [x for x in e if x is not None]
+        ref = f"; energy_per_50m_oct-2026.xlsx says {drv_totals[d]:.1f} kWh" if drv_totals else ""
+        ok(min(e) >= 0 and miss == 0, f"energy_kwh ({d}) per 50 m: sum {sum(e):.1f} kWh, {sum(x < 0 for x in e)} negative, "
+           f"{miss} empty{ref}")
+    out.append("NOTE speed_kmh / energy_kwh are a NeTrainSim driver run on its own 75 km grid, not the model's; "
+               "the simulator takes the real trip from energy_per_50m_oct-2026.xlsx, which also has the time")
     z = sum(r["curve_radius_m"] in ("0", "0.0") for r in rows)
     ok(z == 0, f"straight track is empty in curve_radius_m ({z} rows say radius 0 m)")
     big = sum(1 for r in rows if num(r["curve_radius_m"]) and num(r["curve_radius_m"]) > 20000)
-    out.append(f"NOTE curve_radius_m = 100 / curvature% (e.g. 0.185 % → 540.5 m); the curvature unit is unconfirmed in ERL too ({big} rows above 20 km)")
+    out.append(f"NOTE curve_radius_m ({big} rows above 20 km): the curvature unit is unconfirmed in ERL too")
     m = set(r["train_mass_t"] for r in rows)
     out.append(f"NOTE train_mass_t = {', '.join(sorted(m))} t (our ER9E with 400 passengers ≈ 311 t; ERL README says 373 t)")
     return out
@@ -266,7 +306,10 @@ def main(root):
     sheets_raw = read_xlsx(os.path.join(src, "speed_plan_50m.xlsx"))
     fwd, fwd_total = plan_rows(sheets_raw["Forward"])
     ret, ret_total = plan_rows(sheets_raw["Return"])
-    res_rows = list(csv.DictReader(open(os.path.join(src, "result_50m.csv"))))
+    all_rows = list(csv.DictReader(open(os.path.join(src, "result_50m.csv"))))
+    # rows past the model's run carry no model values (the 2026-12 file has two such up rows at 74.90 and 74.95 km)
+    res_rows = [r for r in all_rows if r["suggested_kmh"].strip()]
+    extra_rows = [r for r in all_rows if not r["suggested_kmh"].strip()]
 
     route = json.load(open(os.path.join(root, "web", "public", "data", "route.json")))
     L = route["length_m"]
@@ -294,22 +337,46 @@ def main(root):
     for direction in ("up", "down"):
         rows = sorted(by_dir[direction], key=lambda r: float(r["s_m"]))
         xrows = {round(x["d"]): x for x in xl.get(direction, [])}
+        # a row's energy is spent over its own 50 m step [d, d + 50) (the d = 0 row starts from standstill at t = 0),
+        # so the running total at a row's start excludes that row; a closing point at the RL terminal holds the total
         plan, cum = [], 0.0
         for r in rows:
             d = float(r["s_m"])
             x = xrows.get(round(d))
-            cum += float(r["ref_energy_kwh"]) if plan else 0.0
             plan.append({"d": d, "sug": float(r["suggested_kmh"]), "t": float(r["time_s"]), "ecum": cum,
                          "limit": float(r["limit_kmh"]), "mode": x["mode"] if x else "drive", "v": x["v"] if x else None})
+            cum += float(r["ref_energy_kwh"])
+        last = plan[-1]
+        if rl_len > last["d"]:
+            v_end = max((last["v"] or last["sug"]) / 3.6, 0.5)
+            plan.append({**last, "d": rl_len, "t": last["t"] + (rl_len - last["d"]) / v_end, "ecum": cum})
+        else:
+            last["ecum"] = cum
         plans[direction] = plan
 
     out_web = {"source": "ERL RL model output (result_50m.csv suggested_kmh; drive/coast from speed_plan_50m.xlsx), mapped onto our track",
                "step_m": STEP, "rl_track_m": rl_len, "stations_matched": len(pairs), "stations_not_in_rl": skipped,
                "rl_totals": {d: {"time_s": plans[d][-1]["t"],
                                  "energy_kwh": round(sum(float(r["ref_energy_kwh"]) for r in by_dir[d]), 2)} for d in plans}}
+    # NeTrainSim driver: the real trip's recorded speeds run through NeTrainSim (optional input)
+    drv_path = os.path.join(src, DRIVER_FILE)
+    drv = {}
+    if os.path.exists(drv_path):
+        dsh = read_xlsx(drv_path)
+        for direction, sheet in (("up", "Forward"), ("down", "Return")):
+            rows, total = driver_rows(dsh[sheet])
+            ours_s = [0.0] + (ours[1:-1] if direction == "up" else [L - x for x in reversed(ours[1:-1])]) + [L]
+            drv[direction] = {"rows": rows, "total": total, "ours_s": ours_s, "stops": driver_stops(rows, ours_s, L)}
+        out_web["driver_source"] = ("NeTrainSim driver: the real train's recorded speeds (oct-2026 trip, no stops) "
+                                    "run through NeTrainSim; energy per 50 m without regenerative braking")
+        out_web["driver_totals"] = {d: {"time_s": round(x["rows"][-1]["t"], 1), "energy_kwh": round(x["total"], 2),
+                                        "track_m": x["rows"][-1]["d"]} for d, x in drv.items()}
+
     rows_out = []
     for direction, plan in plans.items():
         sug, vrl, coast, trl, erl, lim = [], [], [], [], [], []
+        dv, dt, de = [], [], []
+        dx = drv.get(direction)
         for s in grid:
             chain = s if direction == "up" else L - s
             p = to_rl(chain)
@@ -326,10 +393,19 @@ def main(root):
             trl.append(round(sample(plan, d, "t"), 1))
             erl.append(round(sample(plan, d, "ecum"), 3))
             lim.append(row["limit"])
-            rows_out.append({"direction": direction, "s_m": s, "chainage_km": round(chain / 1000, 3), "rl_pos_m": round(d, 1),
-                             "suggested_kmh": sug[-1], "rl_mode": "coast" if coast[-1] else "drive", "rl_speed_kmh": vrl[-1],
-                             "rl_limit_kmh": lim[-1], "rl_time_s": trl[-1], "rl_energy_kwh": erl[-1]})
+            out_row = {"direction": direction, "s_m": s, "chainage_km": round(chain / 1000, 3), "rl_pos_m": round(d, 1),
+                       "suggested_kmh": sug[-1], "rl_mode": "coast" if coast[-1] else "drive", "rl_speed_kmh": vrl[-1],
+                       "rl_limit_kmh": lim[-1], "rl_time_s": trl[-1], "rl_energy_kwh": erl[-1]}
+            if dx:
+                q = interp(s, dx["ours_s"], dx["stops"])   # our distance → driver distance, station to station
+                dv.append(round(sample(dx["rows"], q, "v"), 1))
+                dt.append(round(sample(dx["rows"], q, "t"), 1))
+                de.append(round(sample(dx["rows"], q, "ecum"), 3))
+                out_row.update({"driver_speed_kmh": dv[-1], "driver_time_s": dt[-1], "driver_energy_kwh": de[-1]})
+            rows_out.append(out_row)
         out_web[direction] = {"sug": sug, "v": vrl, "coast": coast, "t": trl, "e": erl, "limit": lim}
+        if dx:
+            out_web[direction]["driver"] = {"v": dv, "t": dt, "e": de}
 
     os.makedirs(os.path.join(root, "data", "rl"), exist_ok=True)
     with open(os.path.join(root, "data", "rl", "rl_plan_50m.csv"), "w", newline="") as f:
@@ -345,7 +421,8 @@ def main(root):
              "Re-run: `python3 -I generator/import_rl.py .`", "", "## speed_plan_50m.xlsx", ""]
     lines += [f"- {x}" for x in check_plan("Forward (up)", fwd, fwd_total) + check_plan("Return (down)", ret, ret_total)]
     lines += ["", "## result_50m.csv", ""]
-    lines += [("" if x == "" else x if x.startswith("**") else f"- {x}") for x in check_result_csv(res_rows, {"up": fwd, "down": ret})]
+    lines += [("" if x == "" else x if x.startswith("**") else f"- {x}") for x in check_result_csv(res_rows, {"up": fwd, "down": ret}, extra_rows,
+                                                                                 {d: x["total"] for d, x in drv.items()} if drv else None)]
     stop_v = [round(sample(fwd, p, "v"), 1) for p in rl[1:-1]]
     lines += ["", "## Fit with our route", "",
               f"- RL track {rl_len / 1000:.3f} km with {len(rl)} stops; our route {L / 1000:.3f} km with {len(ours)} stations.",
@@ -355,11 +432,26 @@ def main(root):
               f"- The RL train never stops: speed at the intermediate stops is {min(stop_v)}–{max(stop_v)} km/h and there is no dwell time.",
               f"- RL trip: up {fwd[-1]['t'] / 60:.1f} min, {sum(r['e'] for r in fwd):.1f} kWh; down {ret[-1]['t'] / 60:.1f} min, {sum(r['e'] for r in ret):.1f} kWh (NeTrainSim physics, catenary energy).",
               "", "## How the simulator uses it", "",
-              "- Between stops the advised speed on screen is the model's output `suggested_kmh` from result_50m.csv, unchanged: the value of the model row the train is on (positions mapped between matched stations). No smoothing, no caps.",
-              "- The model's drive/coast flag (xlsx) marks the coasting sections.",
-              "- Stops are the system's job, not the model's: from the point where the train must start braking for the next stop the advice is the system's braking curve, until the train stands; dwell and departure are the system's too. The model's number is shown again after departure.",
-              "- The reference run (\"with advice\") is a driver doing what the model does: where it drives, drive to its speed; where it coasts, motors off; the stops as the system advises. The energies stay comparable with the actual run.",
+              "- The advised speed on screen is the model's output `suggested_kmh` from result_50m.csv, unchanged: the value of the model row the train is on. No smoothing, no caps.",
+              "- The simulator REPLAYS the runs instead of simulating them: \"with advice\" is the model's own run (time, speed and energy per 50 m from the xlsx) and \"used\" is the real trip (energy_per_50m), so the totals at the end are exactly the files' (motor energy only).",
+              "- Timetable rule: a stop is on time if the train gets there by its departure time; early, it waits (no motor energy); late, it leaves at once.",
               ""]
+    if drv:
+        lines += ["## NeTrainSim driver (real trip)", "",
+                  f"Input: `data/rl/original/{DRIVER_FILE}`: the real train's recorded speeds (oct-2026 trip) run through NeTrainSim, one row per 50 m. "
+                  "Columns `driver_speed_kmh`, `driver_time_s`, `driver_energy_kwh` (running total) in rl_plan_50m.csv.", ""]
+        for direction, x in drv.items():
+            rows = x["rows"]
+            offs = [b - a for a, b in zip(x["ours_s"][1:-1], x["stops"][1:-1])]
+            stop_v = [round(sample(rows, q, "v"), 1) for q in x["stops"][1:-1]]
+            model_e = out_web["rl_totals"][direction]["energy_kwh"]
+            lines += [f"- {direction}: {rows[-1]['d'] / 1000:.2f} km, {rows[-1]['t'] / 60:.1f} min, {x['total']:.1f} kWh "
+                      f"(sum of rows {sum(r['e'] for r in rows):.1f}); the model: {model_e:.1f} kWh, "
+                      f"{out_web['rl_totals'][direction]['time_s'] / 60:.1f} min ({(model_e - x['total']) / x['total'] * 100:+.0f} % energy).",
+                      f"  - Stops matched by the speed dips: driver − ours {min(offs):+.0f}…{max(offs):+.0f} m (median {st.median(offs):+.0f} m); "
+                      f"speed at the stops {min(stop_v)}–{max(stop_v)} km/h, so it never stands and there is no dwell energy."]
+        lines += ["- Both energies come from NeTrainSim (motors, no auxiliary systems), so they compare with each other; "
+                  "the simulator's own kWh include auxiliary systems and are not comparable with these.", ""]
     with open(os.path.join(root, "data", "rl", "health_report.md"), "w") as f:
         f.write("\n".join(lines))
     print("\n".join(lines))

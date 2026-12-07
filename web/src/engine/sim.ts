@@ -214,7 +214,7 @@ class Driver {
 }
 
 // ------------------------------------------------------------------ physics loop
-interface TripRun { log: LogRow[]; legs: Omit<LegResult, "refEnergy" | "refMotor" | "minRun" | "schedRun" | "feasible">[]; eTr: number; eAux: number; eReg: number; replans: number }
+interface TripRun { log: LogRow[]; legs: Omit<LegResult, "refEnergy" | "refMotor" | "refArrDelay" | "minRun" | "schedRun" | "feasible">[]; eTr: number; eAux: number; eReg: number; replans: number }
 
 function runTrip(track: Track, train: Train, sched: SchedStop[], driver: Driver, rl: RlPlanDir | null): TripRun {
   const das = new OnlineDAS(track, train, rl);
@@ -290,6 +290,68 @@ function runTrip(track: Track, train: Train, sched: SchedStop[], driver: Driver,
       energy: (eTr + eAux - eReg - e0) / 3.6e6, motor: (eTr - eReg - m0) / 3.6e6 });
   }
   return { log, legs, eTr, eAux, eReg, replans: das.replans };
+}
+
+// ------------------------------------------------------------------ RL replay
+/** A run recorded in NeTrainSim on our 50 m grid: time (s) and running motor energy (kWh) at each grid point, speed (km/h). */
+interface Recorded { t: number[]; e: number[]; v: (number | null)[] }
+
+/**
+ * RL mode replays recorded runs instead of simulating them, so the totals are exactly the model's (or the real trip's):
+ * between stops the train is where the recording says at that running time, with its speed and energy. The timetable
+ * rule is the operator's: a stop is on time if the train gets there by its DEPARTURE time; arriving early it waits
+ * (standing costs no motor energy), arriving late it leaves at once.
+ */
+function replayTrip(track: Track, sched: SchedStop[], rec: Recorded, rl: RlPlanDir, step: number): TripRun {
+  const n = rec.t.length;
+  const gs = (k: number) => Math.min(k * step, track.length);
+  const cell = (s: number) => Math.max(0, Math.min(n - 2, Math.floor(s / step)));
+  const at = (arr: (number | null)[], s: number) => {
+    const k = cell(s), s0 = gs(k), s1 = gs(k + 1);
+    const w = s1 > s0 ? Math.max(0, Math.min(1, (s - s0) / (s1 - s0))) : 0;
+    const a = arr[k] ?? 0, b = arr[k + 1] ?? a;
+    return a + (b - a) * w;
+  };
+  // position at running time tm (recordings never go backwards in time)
+  const sAt = (tm: number) => {
+    let lo = 0, hi = n - 1;
+    if (tm <= rec.t[0]) return 0;
+    if (tm >= rec.t[hi]) return gs(hi);
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (rec.t[mid] <= tm) lo = mid; else hi = mid; }
+    const dt = rec.t[hi] - rec.t[lo];
+    return gs(lo) + (dt > 0 ? (tm - rec.t[lo]) / dt : 0) * (gs(hi) - gs(lo));
+  };
+  const held = (arr: number[], s: number) => arr[Math.max(0, Math.min(arr.length - 1, Math.floor(s / step)))];
+  const J = 3.6e6;
+  const log: LogRow[] = [];
+  const legs: TripRun["legs"] = [];
+  let t = sched[0].dep!;
+  for (let li = 0; li < sched.length - 1; li++) {
+    const a = sched[li], b = sched[li + 1];
+    const tDep = t, tm0 = at(rec.t, a.s), arr = tDep + Math.max(1, at(rec.t, b.s) - tm0);
+    const due = b.dep ?? b.arr!;
+    const row = (tt: number, s: number): LogRow => {
+      const coast = held(rl.coast, s) === 1;
+      return { t: tt, s, v: at(rec.v, s) / 3.6, F: 0, mode: coast ? "COAST" : "TRACTION", sugV: held(rl.sug, s) / 3.6,
+        sugMode: coast ? "COAST" : "CRUISE", sugSys: false, delay: arr - due, k: track.idx(s),
+        eTr: at(rec.e, s) * J, eAux: 0, eReg: 0, from: a.id, to: b.id, sTo: b.s, phase: "RUN" };
+    };
+    for (let tt = tDep + 1; tt < arr; tt += 1) log.push(row(tt, Math.min(b.s, sAt(tm0 + tt - tDep))));
+    log.push(row(arr, b.s));
+    const e0 = at(rec.e, a.s), e1 = at(rec.e, b.s);
+    legs.push({ from: a.id, to: b.id, depActual: tDep, arrActual: arr, arrSched: due, arrDelay: Math.round(arr - due),
+      energy: e1 - e0, motor: e1 - e0 });
+    t = arr;
+    if (b.dep !== null) {
+      const nxt = sched[li + 2];
+      for (let tt = Math.floor(arr) + 1; tt <= b.dep; tt++) {
+        log.push({ t: tt, s: b.s, v: 0, F: 0, mode: "DWELL", sugV: 0, sugMode: "STOP", sugSys: true, delay: tt - b.dep, k: track.idx(b.s),
+          eTr: e1 * J, eAux: 0, eReg: 0, from: b.id, to: nxt.id, sTo: nxt.s, phase: "DWELL" });
+      }
+      t = Math.max(arr, b.dep);
+    }
+  }
+  return { log, legs, eTr: at(rec.e, sched[sched.length - 1].s) * J - at(rec.e, sched[0].s) * J, eAux: 0, eReg: 0, replans: 0 };
 }
 
 // ------------------------------------------------------------------ profile + report
@@ -384,15 +446,18 @@ export function simulate(req: SimRequest): SimResult {
 
   const rl = req.advisor === "rl" ? req.rl : null;
   if (req.advisor === "rl" && (!rl || rl.sug.length < Math.floor(track.length / 50))) throw new Error("RL plan is missing or does not cover the route");
-  const ref = runTrip(track, train, sched, new Driver("das_perfect", rngFrom(1), track), rl);
-  const act = req.driver === "das_perfect" ? ref : runTrip(track, train, sched, new Driver(req.driver, rngFrom(req.seed), track), rl);
+  // RL mode: "with advice" is the model's own run and "actual" is the real trip, both replayed from NeTrainSim
+  const ref = rl ? replayTrip(track, sched, rl, rl, 50) : runTrip(track, train, sched, new Driver("das_perfect", rngFrom(1), track), rl);
+  const act = rl ? (rl.driver ? replayTrip(track, sched, rl.driver, rl, 50) : ref)
+    : req.driver === "das_perfect" ? ref : runTrip(track, train, sched, new Driver(req.driver, rngFrom(req.seed), track), rl);
 
   const legs: LegResult[] = act.legs.map((l, i) => {
     const a = sched[i], b = sched[i + 1];
     const mt = minTime(track, train, track.idx(a.s), track.idx(b.s)).t;
     const schedRun = b.arr! - a.dep!;
     // reference = its motor energy + this run's own auxiliary energy, so standing time never counts as waste
-    return { ...l, refEnergy: ref.legs[i].motor + (l.energy - l.motor), refMotor: ref.legs[i].motor, minRun: mt, schedRun, feasible: schedRun >= mt };
+    return { ...l, refEnergy: ref.legs[i].motor + (l.energy - l.motor), refMotor: ref.legs[i].motor, refArrDelay: ref.legs[i].arrDelay,
+      minRun: mt, schedRun, feasible: schedRun >= mt };
   });
   const profile = buildProfile(track, act.log, ref.log);
   const devs = deviations(profile, names, !!rl);
@@ -406,6 +471,9 @@ export function simulate(req: SimRequest): SimResult {
     distanceKm: dist, maxSpeed: Math.max(...act.log.map((r) => r.v)) * 3.6,
     overspeedSeconds: act.log.filter((r) => r.v * 3.6 > track.limit[r.k] + 0.5).length,
     replans: act.replans, massT: train.massT, kwhPerKm: energy / dist,
+    // a stop is late when the train gets there after its departure time (RL mode) or its arrival time (planner)
+    lateStops: act.legs.filter((l) => l.arrDelay > 0).length, refLateStops: ref.legs.filter((l) => l.arrDelay > 0).length,
+    refArrivalDelay: ref.legs[ref.legs.length - 1].arrDelay, replay: !!rl,
     reportUz: reportUz(energy, refEnergy, delay, devs),
   };
   const { route: _r, stock: _s, stations: _st, rl: _rl, ...meta } = req;

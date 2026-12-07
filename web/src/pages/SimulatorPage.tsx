@@ -129,7 +129,7 @@ export default function SimulatorPage() {
             {run && first && last ? (
               <>
                 <span className="trip-main">{clock(first.dep ?? 0, false)} {first.name} → {last.name}</span>
-                <span className="trip-sub">{run.service === "express" ? `${T.express} · ` : ""}{T.stock[res!.req.stockId]} · {T.drivers[res!.req.driver].title} · {res!.req.advisor === "rl" ? T.advisorRl : T.advisorPlanner}</span>
+                <span className="trip-sub">{run.service === "express" ? `${T.express} · ` : ""}{T.stock[res!.req.stockId]} · {res!.summary.replay ? T.rtDriver : T.drivers[res!.req.driver].title} · {res!.req.advisor === "rl" ? T.advisorRl : T.advisorPlanner}</span>
               </>
             ) : <span className="trip-main">{simStatus === "running" ? T.calculating : T.chooseTrip}</span>}
             <span className="chev" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg></span>

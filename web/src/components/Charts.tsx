@@ -17,7 +17,8 @@ function useWidth<T extends HTMLElement>() {
 const path = (pts: [number, number][]) => pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
 
 /** Speed on ONE inter-station leg: what the driver did vs what the system advised, under the speed limit. */
-export function LegSpeedChart({ res, legIndex, sNow, height = 190 }: { res: SimResult; legIndex: number; sNow?: number; height?: number }) {
+export function LegSpeedChart({ res, legIndex, sNow, height = 190, drv, step = 50 }:
+  { res: SimResult; legIndex: number; sNow?: number; height?: number; drv?: number[]; step?: number }) {
   const [ref, W] = useWidth<HTMLDivElement>();
   const T = useT();
   const a = res.schedule[legIndex], b = res.schedule[legIndex + 1];
@@ -38,6 +39,9 @@ export function LegSpeedChart({ res, legIndex, sNow, height = 190 }: { res: SimR
   const ticks: number[] = [];
   for (let d = 0; d <= L + 1; d += kmStep) ticks.push(d);
   const cur = sNow !== undefined && sNow >= a.s && sNow <= b.s ? shown[shown.length - 1] : undefined;
+  // the real trip (NeTrainSim driver) on the 50 m grid of this leg
+  const drvPts: [number, number][] = [];
+  if (drv) for (let k = Math.ceil(a.s / step); k * step <= b.s && k < drv.length; k++) drvPts.push([X(k * step), Y(drv[k])]);
 
   return (
     <div ref={ref} className="chart">
@@ -49,10 +53,38 @@ export function LegSpeedChart({ res, legIndex, sNow, height = 190 }: { res: SimR
         ))}
         {ticks.map((d) => <text key={d} x={X(a.s + d)} y={H - 20} className="xlab">{d === 0 ? "0" : `${fmt(d / 1000, d % 1000 ? 1 : 0)} km`}</text>)}
         <path d={path(pts.map((p) => [X(p.s), Y(p.sug)]))} className="sug" />
+        {drvPts.length > 1 && <path d={path(drvPts)} className="drv" />}
         <path d={path(shown.map((p) => [X(p.s), Y(p.v)]))} className="act" />
         {cur && <><line x1={X(cur.s)} x2={X(cur.s)} y1={pad.t} y2={pad.t + ih} className="now" /><circle cx={X(cur.s)} cy={Y(cur.v)} r={5} className="dot" /></>}
         <text x={pad.l} y={H - 4} className="st">{a.name}</text>
         <text x={W - pad.r} y={H - 4} className="st end">{b.name}</text>
+      </svg>
+    </div>
+  );
+}
+
+/** The whole route in NeTrainSim: the RL model's own run vs the real trip (recorded speeds), speed along the distance. */
+export function RouteCompareChart({ model, driver, stops, length, step = 50, height = 200 }:
+  { model: (number | null)[]; driver: number[]; stops: { s: number; name: string }[]; length: number; step?: number; height?: number }) {
+  const [ref, W] = useWidth<HTMLDivElement>();
+  const T = useT();
+  const vmax = Math.max(40, Math.ceil((Math.max(...driver, ...model.map((v) => v ?? 0)) + 5) / 20) * 20);
+  const pad = { l: 34, r: 10, t: 10, b: 22 };
+  const H = height, iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
+  const X = (s: number) => pad.l + (Math.min(s, length) / length) * iw;
+  const Y = (v: number) => pad.t + ih - (Math.max(0, v) / vmax) * ih;
+  const line = (arr: (number | null)[]) => path(arr.flatMap((v, k) => (v == null ? [] : [[X(k * step), Y(v)] as [number, number]])));
+  const majors = stops.filter((_, i) => i === 0 || i === stops.length - 1);
+  return (
+    <div ref={ref} className="chart">
+      <svg width={W} height={H} role="img" aria-label={T.realTrip}>
+        {Array.from({ length: vmax / 20 + 1 }, (_, i) => i * 20).map((v) => (
+          <g key={v}><line x1={pad.l} x2={W - pad.r} y1={Y(v)} y2={Y(v)} className="grid" /><text x={pad.l - 6} y={Y(v) + 4} className="ylab">{v}</text></g>
+        ))}
+        {stops.map((s) => <line key={s.s} x1={X(s.s)} x2={X(s.s)} y1={pad.t} y2={pad.t + ih} className="stop" />)}
+        <path d={line(driver)} className="drv" />
+        <path d={line(model)} className="mdl" />
+        {majors.map((s, i) => <text key={s.s} x={X(s.s)} y={H - 6} className={`st ${i ? "end" : "start"}`}>{s.name}</text>)}
       </svg>
     </div>
   );
