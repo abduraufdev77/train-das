@@ -189,7 +189,8 @@ export default function SimulatorPage() {
                 return (
                   <div className={`ec-val ec-diff2 ${cls}`}>
                     <span className="lbl">{!shown ? T.difference : eDiff > 0 ? T.excess : T.savedLbl}</span>
-                    <b>{!shown ? "0.0" : `${eDiff > 0 ? "+" : "−"}${fmt(Math.abs(eDiff), 1)}`}</b><small>{T.kwh}</small>
+                    {/* the label already says excess / saved, so a saving is shown without a minus sign */}
+                    <b>{!shown ? "0.0" : `${eDiff > 0 ? "+" : ""}${fmt(Math.abs(eDiff), 1)}`}</b><small>{T.kwh}</small>
                   </div>
                 );
               })()}
