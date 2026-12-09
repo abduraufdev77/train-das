@@ -1,0 +1,49 @@
+/* Live page: client for the ERL inference server */
+.live { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(320px, 420px) 1fr; overflow: hidden; }
+.live-side { overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; background: var(--bg); }
+.live-main { display: flex; flex-direction: column; overflow-y: auto; min-width: 0; }
+.live-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.live-head h1 { margin: 2px 0 0; font-size: 20px; }
+.live-pill { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #eef3f1; color: var(--muted); }
+.live-pill.ok { background: #e3f5ea; color: var(--green); }
+.live-pill.off { background: #fbe7e5; color: var(--red); }
+.live-card { padding: 14px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); border-radius: var(--r); }
+.live-input { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.live-file { display: flex; flex-direction: column; gap: 3px; }
+.live-file input[type="file"] { font-size: 13px; }
+.live-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.live-row select { padding: 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); }
+.small { font-size: 12.5px; margin: 0; }
+.warn { color: var(--amber-ink); }
+.live-advice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.live-big { font-family: var(--f-num); font-size: 44px; font-weight: 700; line-height: 1; }
+.live-big small { font-size: 16px; color: var(--muted); }
+.live-facts { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 4px 0; font-size: 14px; }
+.live-facts dt { color: var(--muted); }
+.live-facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+.live-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.live-table th, .live-table td { padding: 4px 6px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.live-table thead th { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.live-map-wrap { position: relative; flex: none; height: 55vh; min-height: 320px; }
+.live-map { position: absolute; inset: 0; }
+.live-legend { position: absolute; left: 10px; top: 10px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+  background: rgba(255, 255, 255, .92); border-radius: 10px; padding: 6px 10px; font-size: 12.5px; box-shadow: var(--shadow); }
+.live-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.live-dot { width: 16px; height: 16px; border-radius: 50%; background: var(--c); border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
+.live-charts { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+.live-chart { background: var(--surface); border-radius: var(--r); padding: 10px 12px; min-width: 0; }
+.live-chart-title { font-size: 13px; font-weight: 600; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; }
+.live-chart svg { display: block; }
+.live-chart .grid { stroke: var(--line); }
+.live-chart .tick { font-size: 11px; fill: var(--muted); }
+.live-chart .station { stroke: #c9d3cf; stroke-dasharray: 2 3; }
+.live-chart .limit { fill: none; stroke: var(--red); stroke-width: 1.5; opacity: .7; }
+.live-chart .series { fill: none; stroke-width: 2; }
+.live-chart .series.real { stroke-width: 2.5; }
+.live-log { max-height: 320px; overflow: auto; }
+@media (max-width: 860px) {
+  .live { grid-template-columns: 1fr; overflow-y: auto; }
+  .live-side, .live-main { overflow: visible; }
+  .live-main { order: -1; }
+  .live-map-wrap { height: 45vh; }
+}

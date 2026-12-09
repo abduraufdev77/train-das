@@ -15,7 +15,7 @@ export default function ReportPage() {
       <div className="page empty">
         <h1>{T.reportTitle}</h1>
         <p>{T.reportEmpty}</p>
-        <Link className="btn-primary" to="/">{T.toSimulator}</Link>
+        <Link className="btn-primary" to="/simulyator">{T.toSimulator}</Link>
       </div>
     );
   }

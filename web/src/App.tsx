@@ -4,6 +4,7 @@ import { useApp } from "./store";
 import SimulatorPage from "./pages/SimulatorPage";
 import ReportPage from "./pages/ReportPage";
 import SettingsPage from "./pages/SettingsPage";
+import LivePage from "./pages/LivePage";
 import { useT } from "./lib/i18n";
 
 const base = import.meta.env.BASE_URL + "data/";
@@ -31,7 +32,8 @@ function usePlayback() {
 }
 
 const TABS = [
-  { to: "/", label: "tabSim", icon: "M4 15l8-11 8 11M7 20h10M12 4v16" },
+  { to: "/", label: "tabLive", icon: "M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" },
+  { to: "/simulyator", label: "tabSim", icon: "M4 15l8-11 8 11M7 20h10M12 4v16" },
   { to: "/hisobot", label: "tabReport", icon: "M5 20V10M12 20V4M19 20v-7" },
   { to: "/sozlamalar", label: "tabSettings", icon: "M4 7h10M18 7h2M4 17h4M12 17h8M14 4v6M8 14v6" },
 ] as const;
@@ -53,13 +55,17 @@ export default function App() {
     <HashRouter>
       <div className="app">
         <main className="screen">
-          {!data ? <div className="page empty"><p>{simError ? T.loadError(simError) : T.loading}</p></div> : (
-            <Routes>
-              <Route path="/" element={<SimulatorPage />} />
-              <Route path="/hisobot" element={<ReportPage />} />
-              <Route path="/sozlamalar" element={<SettingsPage />} />
-            </Routes>
-          )}
+          <Routes>
+            {/* the live client talks to the inference server and needs none of the bundled data */}
+            <Route path="/" element={<LivePage />} />
+            <Route path="*" element={!data ? <div className="page empty"><p>{simError ? T.loadError(simError) : T.loading}</p></div> : (
+              <Routes>
+                <Route path="/simulyator" element={<SimulatorPage />} />
+                <Route path="/hisobot" element={<ReportPage />} />
+                <Route path="/sozlamalar" element={<SettingsPage />} />
+              </Routes>
+            )} />
+          </Routes>
         </main>
         <nav className="tabbar" aria-label={T.sections}>
           {TABS.map((t) => (
