@@ -55,12 +55,13 @@ export function startDeviceGps(onFix: (f: Fix) => void, onError: (msg: string) =
 }
 
 /**
- * Test feed: a train that drives the route at `share` of the speed limit, stops
+ * Test feed: a train that drives the route at `share` (default 0.95) of the speed limit, stops
  * at every station for `dwellS`, and reports a fix every simulated second.
  * `rate` simulated seconds pass per real second.
  */
-export function startTestFeed(route: RouteGeometry, onFix: (f: Fix) => void, opts: { rate: number; share?: number; dwellS?: number }): StopFn {
-  const share = opts.share ?? 0.85, dwell = opts.dwellS ?? 30, accel = 0.5, brake = 0.6;
+export function startTestFeed(route: RouteGeometry, onFix: (f: Fix) => void,
+  opts: { rate: number; share?: number; dwellS?: number; onEnd?: () => void }): StopFn {
+  const share = opts.share ?? 0.95, dwell = opts.dwellS ?? 30, accel = 0.5, brake = 0.6;
   const L = route.route_length_m;
   const stops = route.stations.map((s) => s.distance_m).filter((d) => d > 1).sort((a, b) => a - b);
   const limitAt = (d: number) => route.profile.find((p) => d < p.end_m)?.speed_limit_mps ?? route.profile[route.profile.length - 1].speed_limit_mps;
@@ -86,7 +87,7 @@ export function startTestFeed(route: RouteGeometry, onFix: (f: Fix) => void, opt
     }
     const [lon, lat] = lonlatAt(d);
     onFix({ lon, lat, speed_mps: v, accuracy_m: 5, t_ms: t });
-    if (d >= L) clearInterval(timer);
+    if (d >= L) { clearInterval(timer); opts.onEnd?.(); }
   };
   const timer = setInterval(tick, 1000 / Math.max(0.1, opts.rate));
   return () => clearInterval(timer);

@@ -47,7 +47,7 @@ export default function LivePage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [rate, setRate] = useState(10);
   const [follow, setFollow] = useState(true);
-  const { feed, status, start, stop } = useLiveFeed(url, session?.session_id ?? null);
+  const { feed, tracks, status, start, stop, finish } = useLiveFeed(url, session?.session_id ?? null);
   const last = feed[feed.length - 1];
 
   useEffect(() => { localStorage.setItem(URL_KEY, url); }, [url]);
@@ -102,10 +102,10 @@ export default function LivePage() {
     setSession(null);
   };
 
-  const energy = useMemo(() => {
-    const r = last?.res.rl.state?.energy_consumed_kwh_cum, d = last?.res.driver.state?.energy_consumed_kwh_cum;
-    return r !== undefined && d !== undefined ? { r, d, diff: d - r } : null;
-  }, [last]);
+  // latest simulated second of each train (the RL sim keeps going after the real train arrives)
+  const rlNow = tracks.rl[tracks.rl.length - 1], drNow = tracks.driver[tracks.driver.length - 1];
+  const energy = useMemo(() => (rlNow && drNow ? { r: rlNow.energy_kwh, d: drNow.energy_kwh, diff: drNow.energy_kwh - rlNow.energy_kwh } : null),
+    [rlNow, drNow]);
 
   return (
     <div className="live">
@@ -165,6 +165,12 @@ export default function LivePage() {
               {[1, 5, 10, 30].map((r) => <option key={r} value={r}>{r}× time</option>)}
             </select>
             {status.running && <button className="chip danger" onClick={stop}>Stop feed</button>}
+            {session && feed.length > 0 && !status.finished && (
+              <button className="chip" disabled={status.finishing} onClick={() => void finish()}
+                title="The real train has arrived: the model drives its own simulated train to the end of the route">
+                {status.finishing ? "Finishing RL trip…" : "Arrived: finish RL trip"}
+              </button>
+            )}
           </div>
           <p className="muted small">
             {status.running ? `Running (${status.source === "device" ? "device GPS" : "test drive"}). ` : ""}
@@ -173,6 +179,12 @@ export default function LivePage() {
           </p>
           {status.lastProblem && <p className="warn small">Last rejected fix: {status.lastProblem}</p>}
           {status.error && <p className="bad small">✗ {status.error}</p>}
+          {status.finished && (
+            <p className={status.finished.arrived ? "good small" : "warn small"}>
+              {status.finished.arrived ? "✓ RL sim arrived" : "RL sim stopped at 2 × deadline without arriving"} at {clock(status.finished.sim_time_s)}
+              {session ? ` (deadline ${clock(session.deadline_s)})` : ""}.
+            </p>
+          )}
         </section>
 
         {last && (
@@ -201,11 +213,12 @@ export default function LivePage() {
               <thead><tr><th /><th style={{ color: COLORS.rl }}>RL sim</th><th style={{ color: COLORS.driver }}>Driver sim</th></tr></thead>
               <tbody>
                 <tr><th>Command</th><td>{cmdText(last.res.rl.command)}</td><td>{cmdText(last.res.driver.command)}</td></tr>
-                <tr><th>Position</th><td>{km(last.res.rl.state?.position_m ?? 0)} km</td><td>{km(last.res.driver.state?.position_m ?? 0)} km</td></tr>
-                <tr><th>Speed</th><td>{kmh(last.res.rl.state?.speed_mps ?? 0)} km/h</td><td>{kmh(last.res.driver.state?.speed_mps ?? 0)} km/h</td></tr>
+                <tr><th>Sim time</th><td>{clock(rlNow?.t ?? 0)}</td><td>{clock(drNow?.t ?? 0)}</td></tr>
+                <tr><th>Position</th><td>{km(rlNow?.position_m ?? 0)} km</td><td>{km(drNow?.position_m ?? 0)} km</td></tr>
+                <tr><th>Speed</th><td>{kmh(rlNow?.speed_mps ?? 0)} km/h</td><td>{kmh(drNow?.speed_mps ?? 0)} km/h</td></tr>
                 <tr><th>Energy</th><td>{energy?.r.toFixed(1)} kWh</td><td>{energy?.d.toFixed(1)} kWh</td></tr>
                 <tr><th>Notch</th><td>{last.res.rl.state?.notch}</td><td>{last.res.driver.state?.notch}</td></tr>
-                <tr><th>Arrived</th><td>{last.res.rl.state?.terminated ? "yes" : "no"}</td><td>{last.res.driver.state?.terminated ? "yes" : "no"}</td></tr>
+                <tr><th>Arrived</th><td>{status.finished?.arrived || last.res.rl.state?.terminated ? "yes" : "no"}</td><td>{last.res.driver.state?.terminated ? "yes" : "no"}</td></tr>
               </tbody>
             </table>
             {energy && <p className="small">RL sim uses <b>{Math.abs(energy.diff).toFixed(1)} kWh {energy.diff >= 0 ? "less" : "more"}</b> than the driver sim so far.</p>}
@@ -215,8 +228,8 @@ export default function LivePage() {
 
       <div className="live-main">
         <div className="live-map-wrap">
-          <LiveMap route={route} real={last?.res.lonlat ?? null} rl={last?.res.rl.lonlat ?? null}
-            driver={last?.res.driver.lonlat ?? null} follow={follow && status.running} />
+          <LiveMap route={route} real={last?.res.lonlat ?? null} rl={rlNow ? [rlNow.lon, rlNow.lat] : null}
+            driver={drNow ? [drNow.lon, drNow.lat] : null} follow={follow && status.running} />
           <div className="live-legend">
             <span><i style={{ background: COLORS.real }} />Real train</span>
             <span><i style={{ background: COLORS.rl }} />RL sim</span>
@@ -226,8 +239,8 @@ export default function LivePage() {
         </div>
         {route && (
           <div className="live-charts">
-            <SpeedChart route={route} feed={feed} />
-            <EnergyChart feed={feed} />
+            <SpeedChart route={route} feed={feed} tracks={tracks} />
+            <EnergyChart tracks={tracks} />
             <div className="live-chart">
               <div className="live-chart-title">
                 Latest responses <button className="chip ghost" disabled={!feed.length} onClick={() => downloadCsv(feed)}>Download CSV</button>

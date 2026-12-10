@@ -33,10 +33,31 @@ export interface SimState {
 
 export type SimCommand = { coast: true } | { target_frac: number };
 
+/** One simulated second (every second a call simulated is in `steps`). */
+export interface SimStep {
+  t: number;
+  position_m: number;
+  speed_mps: number;
+  energy_kwh: number;
+  lon: number;
+  lat: number;
+  /** target fraction of the limit; null = coast */
+  command: number | null;
+}
+
 export interface SimOutput {
   command: SimCommand;
   state: SimState | null;
   lonlat: LonLat | null;
+  steps: SimStep[];
+}
+
+export interface FinishResponse {
+  session_id: string;
+  sim_time_s: number;
+  sim_steps: number;
+  arrived: boolean;
+  rl: SimOutput;
 }
 
 export interface PredictResponse {
@@ -138,6 +159,9 @@ export const api = {
     call<RouteGeometry>(base, "/route", { method: "POST", body: form(files) }),
   startSession: (base: string, files: RouteFiles, trip: "forward" | "return") =>
     call<SessionInfo>(base, "/session", { method: "POST", body: form(files, { trip }) }),
+  /** after the real train has arrived: the policy drives the RL sim to the end of the route */
+  finish: (base: string, sessionId: string) =>
+    call<FinishResponse>(base, `/session/finish?session_id=${encodeURIComponent(sessionId)}`, { method: "POST" }, 300_000),
   stopSession: (base: string) => call<{ stopped: string }>(base, "/session", { method: "DELETE" }),
   predict: (base: string, body: PredictRequest) =>
     call<PredictResponse>(base, "/predict", {

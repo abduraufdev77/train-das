@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { RouteGeometry } from "./api";
 import { COLORS } from "./colors";
-import type { FeedEntry } from "./useLiveFeed";
+import type { FeedEntry, Tracks } from "./useLiveFeed";
+import type { SimStep } from "./api";
 
 function useWidth() {
   const ref = useRef<HTMLDivElement>(null);
@@ -16,9 +17,14 @@ function useWidth() {
 }
 const path = (pts: [number, number][]) => pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
 const kmh = (mps: number) => mps * 3.6;
+/** at most ~3 points per pixel column: a full trip has ~8,000 simulated seconds */
+function thin<T>(a: T[], width: number): T[] {
+  const k = Math.max(1, Math.floor(a.length / (width * 3)));
+  return k === 1 ? a : a.filter((_, i) => i % k === 0 || i === a.length - 1);
+}
 
 /** Speed along the route: the limit (from the links file), the real train, and both simulated trains. */
-export function SpeedChart({ route, feed }: { route: RouteGeometry; feed: FeedEntry[] }) {
+export function SpeedChart({ route, feed, tracks }: { route: RouteGeometry; feed: FeedEntry[]; tracks: Tracks }) {
   const [ref, W] = useWidth();
   const H = 220, pad = { l: 40, r: 10, t: 12, b: 30 };
   const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b, L = route.route_length_m;
@@ -28,8 +34,7 @@ export function SpeedChart({ route, feed }: { route: RouteGeometry; feed: FeedEn
   const limit: [number, number][] = [];
   route.profile.forEach((p) => { limit.push([X(p.start_m), Y(kmh(p.speed_limit_mps))]); limit.push([X(p.end_m), Y(kmh(p.speed_limit_mps))]); });
   const real = feed.map((e) => [X(e.res.distance_m), Y(kmh(e.speed_mps))] as [number, number]);
-  const sim = (k: "rl" | "driver") => feed.filter((e) => e.res[k].state).map((e) =>
-    [X(e.res[k].state!.position_m), Y(kmh(e.res[k].state!.speed_mps))] as [number, number]);
+  const sim = (k: "rl" | "driver") => thin(tracks[k], iw).map((p) => [X(p.position_m), Y(kmh(p.speed_mps))] as [number, number]);
   const ticksKm = Array.from({ length: Math.floor(L / 10000) + 1 }, (_, i) => i * 10);
   return (
     <div ref={ref} className="live-chart">
@@ -49,16 +54,16 @@ export function SpeedChart({ route, feed }: { route: RouteGeometry; feed: FeedEn
 }
 
 /** Energy consumed so far by each simulation, over trip time. */
-export function EnergyChart({ feed }: { feed: FeedEntry[] }) {
+export function EnergyChart({ tracks }: { tracks: Tracks }) {
   const [ref, W] = useWidth();
   const H = 180, pad = { l: 44, r: 10, t: 12, b: 30 };
   const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
-  const pts = feed.filter((e) => e.res.rl.state && e.res.driver.state);
-  const tmax = Math.max(60, ...pts.map((e) => e.res.time_s));
-  const emax = Math.max(10, ...pts.map((e) => Math.max(e.res.rl.state!.energy_consumed_kwh_cum, e.res.driver.state!.energy_consumed_kwh_cum)));
+  const last = (a: SimStep[]) => a[a.length - 1];
+  const tmax = Math.max(60, last(tracks.rl)?.t ?? 0, last(tracks.driver)?.t ?? 0);
+  const emax = Math.max(10, last(tracks.rl)?.energy_kwh ?? 0, last(tracks.driver)?.energy_kwh ?? 0);
   const X = (t: number) => pad.l + (t / tmax) * iw;
   const Y = (e: number) => pad.t + ih - (e / emax) * ih;
-  const series = (k: "rl" | "driver") => pts.map((e) => [X(e.res.time_s), Y(e.res[k].state!.energy_consumed_kwh_cum)] as [number, number]);
+  const series = (k: "rl" | "driver") => thin(tracks[k], iw).map((p) => [X(p.t), Y(p.energy_kwh)] as [number, number]);
   return (
     <div ref={ref} className="live-chart">
       <div className="live-chart-title">Energy consumed (kWh) over trip time</div>
