@@ -47,3 +47,13 @@
   .live-main { order: -1; }
   .live-map-wrap { height: 45vh; }
 }
+
+/* current position: the latest GPS fix as received */
+.live-here { position: relative; width: 22px; height: 22px; pointer-events: none; }
+.live-here-dot { position: absolute; inset: 4px; border-radius: 50%; background: #d23a30; border: 3px solid #fff; box-shadow: 0 1px 5px rgba(0, 0, 0, .45); }
+.live-here-ring { position: absolute; inset: 0; border-radius: 50%; background: rgba(210, 58, 48, .35); animation: live-here-pulse 1.6s ease-out infinite; }
+.live-here-label { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, -3px); padding: 1px 6px; border-radius: 6px;
+  background: #d23a30; color: #fff; font-size: 11px; font-weight: 700; white-space: nowrap; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
+@keyframes live-here-pulse { from { transform: scale(.6); opacity: 1; } to { transform: scale(2.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .live-here-ring { animation: none; } }
+.live-legend i.here { background: #d23a30; box-shadow: 0 0 0 3px rgba(210, 58, 48, .3); }

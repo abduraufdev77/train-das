@@ -43,6 +43,8 @@ const EMPTY: Tracks = { rl: [], driver: [] };
 export function useLiveFeed(baseUrl: string, sessionId: string | null) {
   const [feed, setFeed] = useState<FeedEntry[]>([]);
   const [tracks, setTracks] = useState<Tracks>(EMPTY);
+  /** latest accepted position fix, shown at once, before /predict answers */
+  const [here, setHere] = useState<Fix | null>(null);
   const [status, setStatus] = useState<FeedStatus>({
     running: false, source: null, sent: 0, rejected: 0, lastProblem: null, error: null, lastLatencyMs: null,
     finishing: false, finished: null,
@@ -111,6 +113,7 @@ export function useLiveFeed(baseUrl: string, sessionId: string | null) {
     }
     if (!s.lastFix) s.t0 = fix.t_ms;
     s.lastFix = fix;
+    setHere(fix);
     s.pending = { fix, speed };
     void pump();
   }, [pump]);
@@ -138,6 +141,7 @@ export function useLiveFeed(baseUrl: string, sessionId: string | null) {
     st.current = { lastFix: null, lastSent: null, t0: 0, inFlight: null, pending: null };
     setFeed([]);
     setTracks(EMPTY);
+    setHere(null);
     setStatus({ running: true, source, sent: 0, rejected: 0, lastProblem: null, error: null, lastLatencyMs: null,
       finishing: false, finished: null });
     const onErr = (msg: string) => patch({ error: msg });
@@ -146,5 +150,5 @@ export function useLiveFeed(baseUrl: string, sessionId: string | null) {
       : startTestFeed(route!, onFix, { rate, onEnd: () => void finish() });
   }, [onFix, stop, finish]);
 
-  return { feed, tracks, status, start, stop, finish };
+  return { feed, tracks, here, status, start, stop, finish };
 }

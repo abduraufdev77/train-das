@@ -47,7 +47,7 @@ export default function LivePage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [rate, setRate] = useState(10);
   const [follow, setFollow] = useState(true);
-  const { feed, tracks, status, start, stop, finish } = useLiveFeed(url, session?.session_id ?? null);
+  const { feed, tracks, here, status, start, stop, finish } = useLiveFeed(url, session?.session_id ?? null);
   const last = feed[feed.length - 1];
 
   useEffect(() => { localStorage.setItem(URL_KEY, url); }, [url]);
@@ -228,10 +228,11 @@ export default function LivePage() {
 
       <div className="live-main">
         <div className="live-map-wrap">
-          <LiveMap route={route} real={last?.res.lonlat ?? null} rl={rlNow ? [rlNow.lon, rlNow.lat] : null}
+          <LiveMap route={route} here={here ? [here.lon, here.lat] : null} real={last?.res.lonlat ?? null} rl={rlNow ? [rlNow.lon, rlNow.lat] : null}
             driver={drNow ? [drNow.lon, drNow.lat] : null} follow={follow && status.running} />
           <div className="live-legend">
-            <span><i style={{ background: COLORS.real }} />Real train</span>
+            <span><i className="here" />Current position</span>
+            <span><i style={{ background: COLORS.real }} />Real train (on track)</span>
             <span><i style={{ background: COLORS.rl }} />RL sim</span>
             <span><i style={{ background: COLORS.driver }} />Driver sim</span>
             <label><input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} /> follow</label>

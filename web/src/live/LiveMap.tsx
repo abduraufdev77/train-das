@@ -14,13 +14,25 @@ function dot(color: string, label: string) {
   return el;
 }
 
-/** The route from the files, its stations, and where the real train and the two simulated trains are. */
-export default function LiveMap({ route, real, rl, driver, follow }: {
-  route: RouteGeometry | null; real: LonLat | null; rl: LonLat | null; driver: LonLat | null; follow: boolean;
+/** "You are here" pin with a pulsing ring, for the latest position fix as it came from the GPS. */
+function herePin() {
+  const el = document.createElement("div");
+  el.className = "live-here";
+  el.title = "Current position (latest GPS fix)";
+  el.innerHTML = '<span class="live-here-ring"></span><span class="live-here-dot"></span><span class="live-here-label">Now</span>';
+  return el;
+}
+
+/**
+ * The route from the files, its stations, where the real train and the two simulated trains are,
+ * and the current position: the latest GPS fix as received, before it is matched to the route.
+ */
+export default function LiveMap({ route, here, real, rl, driver, follow }: {
+  route: RouteGeometry | null; here: LonLat | null; real: LonLat | null; rl: LonLat | null; driver: LonLat | null; follow: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
-  const markers = useRef<Record<"real" | "rl" | "driver", maplibregl.Marker> | null>(null);
+  const markers = useRef<Record<"here" | "real" | "rl" | "driver", maplibregl.Marker> | null>(null);
   const loaded = useRef(false);
 
   useEffect(() => {
@@ -29,6 +41,7 @@ export default function LiveMap({ route, real, rl, driver, follow }: {
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
     mapRef.current = map;
     markers.current = {
+      here: new maplibregl.Marker({ element: herePin() }),
       real: new maplibregl.Marker({ element: dot(COLORS.real, "Real train (GPS)") }),
       rl: new maplibregl.Marker({ element: dot(COLORS.rl, "RL simulation") }),
       driver: new maplibregl.Marker({ element: dot(COLORS.driver, "Driver simulation") }),
@@ -72,8 +85,10 @@ export default function LiveMap({ route, real, rl, driver, follow }: {
     place(m.driver, driver);
     place(m.rl, rl);
     place(m.real, real);
-    if (follow && real) map.easeTo({ center: real, zoom: Math.max(map.getZoom(), 13), duration: 400 });
-  }, [real, rl, driver, follow]);
+    place(m.here, here); // added last: drawn on top
+    const focus = here ?? real;
+    if (follow && focus) map.easeTo({ center: focus, zoom: Math.max(map.getZoom(), 13), duration: 400 });
+  }, [here, real, rl, driver, follow]);
 
   return <div ref={box} className="live-map" />;
 }
