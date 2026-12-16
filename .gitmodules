@@ -1,4 +1,4 @@
 [submodule "netrainsim"]
 	path = netrainsim
 	url = https://github.com/abduraufdev77/NeTrainSim.git
-	branch = interactive-mode-speed
+	branch = train-das-sync
