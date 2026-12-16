@@ -1,112 +1,142 @@
 /**
- * Train DAS phone app: records a real trip in a native foreground service and shows
- * the laptop's advice; lists recorded trips with their report and files; or watches
- * the server's virtual train. Three tabs, as the web app: Trip · Trips · Settings.
+ * Train DAS phone app. The screens are the web app itself (../web, built with `npm run build:app` into
+ * android/app/src/main/assets/web/index.html): Live · Simulator · Reports · Settings, the same UI as
+ * train-das.vercel.app. This shell opens it in a WebView and lends it what a page cannot do: the trip
+ * recorder (a native foreground service), HTTP to the server, file downloads.
+ *
+ * Page -> app: postMessage {id, cmd, args}; app -> page: window.__native.reply(id, ok, data)
+ * and window.__native.emit("status" | "state", data) (web/src/app/native.ts).
  */
-import React, { useEffect } from 'react';
-import { StatusBar, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useRef } from 'react';
+import { BackHandler, StatusBar, StyleSheet } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import TabBar from './src/components/TabBar';
-import { api } from './src/lib/api';
-import { loadSettings, urls, useApp } from './src/lib/store';
-import { C } from './src/lib/theme';
-import { watchTrip } from './src/lib/watch';
-import { onState, onStatus, recorder } from './src/native/trip';
-import SettingsScreen from './src/screens/SettingsScreen';
-import TripScreen from './src/screens/TripScreen';
-import TripsScreen from './src/screens/TripsScreen';
+import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+import { askPermissions, onState, onStatus, recorder, recorderAvailable, type TripConfig } from './src/native/trip';
 
-/** A finished trip: leave the driver display and open the trip's report. */
-function showReport(trip: string | null) {
-  useApp.setState({
-    finished: true,
-    source: null,
-    watchTrip: null,
-    state: null,
-    tab: trip ? 'trips' : 'trip',
-    reportTrip: trip,
-  });
+const PAGE = { uri: 'file:///android_asset/web/index.html' };
+
+/** JSON as a JS expression (U+2028/2029 are fine in JSON but not in older JS parsers). */
+const LS = new RegExp(String.fromCharCode(0x2028), 'g');
+const PS = new RegExp(String.fromCharCode(0x2029), 'g');
+const js = (v: unknown) => (JSON.stringify(v) ?? 'null').replace(LS, '\\u2028').replace(PS, '\\u2029');
+
+async function http(a: { url: string; method?: string; body?: unknown; timeoutMs?: number }) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), a.timeoutMs ?? 8000);
+  try {
+    const r = await fetch(a.url, {
+      method: a.method ?? 'GET',
+      headers: a.body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+      body: a.body !== undefined ? JSON.stringify(a.body) : undefined,
+      signal: ctl.signal,
+    });
+    return { status: r.status, body: await r.text() };
+  } catch (e) {
+    throw new Error(ctl.signal.aborted ? 'timeout' : e instanceof Error ? e.message : String(e));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** What the page may ask for. */
+async function handle(cmd: string, a: any): Promise<unknown> {
+  switch (cmd) {
+    case 'http':
+      return http(a);
+    case 'trip.start': {
+      if (!recorderAvailable) throw new Error('norecorder');
+      if ((await askPermissions()).length) throw new Error('perms');
+      return recorder.start(a as TripConfig);
+    }
+    case 'trip.resume':
+      return recorder.resume();
+    case 'trip.finish':
+      return recorder.finish();
+    case 'trip.stop':
+      return recorder.stop();
+    case 'trip.status':
+      return recorder.status();
+    case 'battery.ok':
+      return recorder.batteryOk();
+    case 'battery.ask':
+      return recorder.askBattery();
+    case 'download':
+      return recorder.download(a.url, a.name);
+    default:
+      throw new Error(`unknown command ${cmd}`);
+  }
 }
 
 export default function App() {
-  const tab = useApp((s) => s.tab);
-  const source = useApp((s) => s.source);
-  const watch = useApp((s) => s.watchTrip);
-  const host = useApp((s) => s.host);
+  const web = useRef<React.ComponentRef<typeof WebView>>(null);
+  const canBack = useRef(false);
+  const run = useCallback((code: string) => web.current?.injectJavaScript(`${code};true;`), []);
 
-  // settings, and a trip that was already running (the service outlives the UI)
+  // the trip service's events go to the page
   useEffect(() => {
-    loadSettings().then(async () => {
-      const { status, state, config } = await recorder.status();
-      if (status.active) {
-        useApp.setState({ status, state, source: 'phone', tripId: status.trip ?? config?.tripId ?? null, tab: 'trip' });
-      } else if (config) {
-        // the service was gone (phone restart, app update): the same trip goes on. Set
-        // first: the laptop may answer "finished" before resume() returns.
-        useApp.setState({ state: null, source: 'phone', finished: false, tripId: config.tripId, tab: 'trip' });
-        if (!(await recorder.resume())) useApp.setState({ source: null, tripId: null });
-      }
-    });
-    const offStatus = onStatus((status) => {
-      const was = useApp.getState();
-      useApp.setState({ status });
-      // the service stopped by itself after the laptop closed the trip
-      if (was.source === 'phone' && was.status.active && !status.active && status.finished) {
-        showReport(was.tripId);
-      }
-    });
-    const offState = onState((m) => {
-      const s = useApp.getState();
-      if (s.source !== 'phone') return;
-      if (m.type === 'finished') showReport((m as { trip?: string }).trip ?? s.tripId);
-      else useApp.setState({ state: m });
+    const emit = (event: string, data: unknown) => run(`window.__native&&window.__native.emit(${js(event)},${js(data)})`);
+    const offStatus = onStatus((s) => emit('status', s));
+    const offState = onState((m) => emit('state', m));
+    // Android back: back in the page (a report -> the list), else leave the app
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!canBack.current) return false;
+      web.current?.goBack();
+      return true;
     });
     return () => {
       offStatus();
       offState();
+      back.remove();
     };
-  }, []);
+  }, [run]);
 
-  // is the laptop there (for the start card); every 15 s while the app is open
-  useEffect(() => {
-    if (!host) return;
-    let live = true;
-    const ping = () =>
-      api.health(host).then(() => live && useApp.setState({ online: true }))
-        .catch(() => live && useApp.setState({ online: false }));
-    ping();
-    const id = setInterval(ping, 15000);
-    return () => {
-      live = false;
-      clearInterval(id);
-    };
-  }, [host]);
-
-  // watching a trip from the laptop (virtual train)
-  useEffect(() => {
-    if (source !== 'watch' || !watch) return;
-    return watchTrip(
-      urls(host).ws,
-      watch,
-      (state) => useApp.setState({ state }),
-      () => showReport(watch),
-      (up) => useApp.setState((s) => ({ status: { ...s.status, link: up ? 'connected' : 'offline' } })),
-    );
-  }, [source, watch, host]);
+  const onMessage = useCallback(async (e: WebViewMessageEvent) => {
+    let msg: { id: number; cmd: string; args?: unknown };
+    try {
+      msg = JSON.parse(e.nativeEvent.data);
+    } catch {
+      return;
+    }
+    let ok = true;
+    let data: unknown;
+    try {
+      data = await handle(msg.cmd, msg.args);
+    } catch (err) {
+      ok = false;
+      data = err instanceof Error ? err.message : String(err);
+    }
+    run(`window.__native&&window.__native.reply(${msg.id},${ok},${js(data ?? null)})`);
+  }, [run]);
 
   return (
     <SafeAreaProvider>
       <StatusBar barStyle="dark-content" />
-      <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
-        <View style={styles.root}>
-          {tab === 'trip' && <TripScreen />}
-          {tab === 'trips' && <TripsScreen />}
-          {tab === 'settings' && <SettingsScreen />}
-        </View>
-        <TabBar />
+      <SafeAreaView style={styles.root} edges={['top', 'bottom', 'left', 'right']}>
+        <WebView
+          ref={web}
+          source={PAGE}
+          style={styles.web}
+          originWhitelist={['*']}
+          allowFileAccess
+          allowFileAccessFromFileURLs
+          allowUniversalAccessFromFileURLs
+          domStorageEnabled
+          javaScriptEnabled
+          mixedContentMode="always"
+          setSupportMultipleWindows={false}
+          overScrollMode="never"
+          textZoom={100}
+          onMessage={onMessage}
+          onNavigationStateChange={(n) => {
+            canBack.current = n.canGoBack;
+          }}
+        />
       </SafeAreaView>
     </SafeAreaProvider>
   );
 }
 
-const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: C.bg } });
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#ffffff' },
+  web: { flex: 1, backgroundColor: '#f2f5f4' },
+});

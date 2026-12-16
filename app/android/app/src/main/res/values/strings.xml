@@ -1,6 +1,3 @@
 <resources>
     <string name="app_name">Train DAS</string>
-    <string name="trip_channel">Safar yozuvi</string>
-    <string name="trip_recording">Safar yozilmoqda</string>
-    <string name="trip_stop">To\'xtatish</string>
 </resources>

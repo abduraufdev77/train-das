@@ -1,20 +1,8 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useMemo } from "react";
+import { path, useWidth } from "../lib/chartUtil";
 import type { ProfilePoint, SimResult } from "../engine/types";
 import { fmt } from "../lib/format";
 import { useT } from "../lib/i18n";
-
-function useWidth<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  const [w, setW] = useState(320);
-  useLayoutEffect(() => {
-    if (!ref.current) return;
-    const ro = new ResizeObserver(([e]) => setW(Math.max(200, Math.round(e.contentRect.width))));
-    ro.observe(ref.current);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, w] as const;
-}
-const path = (pts: [number, number][]) => pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
 
 /** Speed on ONE inter-station leg: what the driver did vs what the system advised, under the speed limit. */
 export function LegSpeedChart({ res, legIndex, sNow, height = 190, drv, step = 50 }:

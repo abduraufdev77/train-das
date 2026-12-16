@@ -12,6 +12,7 @@ data class TripConfig(
   val run: String? = null, // timetable run id, null = detect
   val phoneFromFrontM: Double = 0.0,
   val finishing: Boolean = false, // the driver pressed finish; only the backlog is left to send
+  val lang: String = "en", // en | uz, for the notification
 ) {
   fun toJson(): JSONObject = JSONObject().apply {
     put("tripId", tripId)
@@ -21,6 +22,7 @@ data class TripConfig(
     put("run", run ?: JSONObject.NULL)
     put("phoneFromFrontM", phoneFromFrontM)
     put("finishing", finishing)
+    put("lang", lang)
   }
 
   /** The start_trip message sent after every hello (the server treats it as idempotent). */
@@ -46,6 +48,7 @@ data class TripConfig(
       run = if (o.isNull("run")) null else o.optString("run").ifBlank { null },
       phoneFromFrontM = o.optDouble("phoneFromFrontM", 0.0),
       finishing = o.optBoolean("finishing", false),
+      lang = if (o.optString("lang") == "uz") "uz" else "en",
     )
 
     fun saveActive(ctx: Context, cfg: TripConfig?) {

@@ -1,0 +1,10 @@
+/* the web loads these from Google Fonts; the phone app carries them (works offline) */
+@import "@fontsource/golos-text/latin-400.css";
+@import "@fontsource/golos-text/latin-500.css";
+@import "@fontsource/golos-text/latin-600.css";
+@import "@fontsource/golos-text/latin-700.css";
+@import "@fontsource/golos-text/latin-ext-400.css";
+@import "@fontsource/golos-text/latin-ext-600.css";
+@import "@fontsource/golos-text/latin-ext-700.css";
+@import "@fontsource/saira-condensed/latin-600.css";
+@import "@fontsource/saira-condensed/latin-700.css";

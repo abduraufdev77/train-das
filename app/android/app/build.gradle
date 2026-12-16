@@ -121,3 +121,22 @@ dependencies {
         implementation jscFlavor
     }
 }
+
+/**
+ * The app's screens are the web app (../../../web) built into one page in the assets
+ * (`npm run build:app` there). Skip with -PskipWebBuild when the page is already built.
+ */
+def webRoot = file("../../../web")
+tasks.register("buildWebUi", Exec) {
+    description = "Builds the web app into src/main/assets/web/index.html"
+    workingDir webRoot
+    commandLine "npm", "run", "build:app"
+    inputs.dir(new File(webRoot, "src"))
+    inputs.dir(new File(webRoot, "public/data"))
+    inputs.file(new File(webRoot, "vite.config.ts"))
+    inputs.file(new File(webRoot, "index.html"))
+    outputs.file(file("src/main/assets/web/index.html"))
+}
+if (!project.hasProperty("skipWebBuild")) {
+    preBuild.dependsOn("buildWebUi")
+}

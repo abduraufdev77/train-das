@@ -4,7 +4,27 @@ import { useEffect, useRef } from "react";
 import { useApp } from "../store";
 import { clock, sampleAt } from "../lib/format";
 import { dict, useT } from "../lib/i18n";
-import type { RouteData, SimResult } from "../engine/types";
+import type { Direction, RouteData, SimResult } from "../engine/types";
+
+/** A station card's timetable: the scheduled time (arrival at the last stop), and when the train left it. */
+export interface CardStop { time: string | null; departed: string | null; last: boolean }
+/** Where the train is, in route kilometres (from Toshkent-Janubiy), and the trip's stops. */
+export interface FeedTrain {
+  /** changes when the trip changes */
+  key: unknown;
+  kmRoute: number;
+  dir: Direction;
+  /** null: no timetable (the cards show distances only) */
+  stops: Map<string, CardStop> | null;
+  /** route km of the trip's ends; stations outside get no card (null: the whole line) */
+  range: [number, number] | null;
+}
+/** A train that is not the simulator's (the phone app's live trip). get() is called every frame while active. */
+export interface TrainFeed {
+  get(): FeedTrain | null;
+  subscribe(cb: () => void): () => void;
+  active(): boolean;
+}
 
 const STYLE = "https://tiles.openfreemap.org/styles/liberty";
 const C_AHEAD = "#0f7a6c";
@@ -57,7 +77,32 @@ function geometry(route: RouteData) {
   return { L, at, bearing };
 }
 
-export default function MapView() {
+/** The simulator's train at the playback time, as a FeedTrain. */
+const simStops = new WeakMap<SimResult, Pick<FeedTrain, "stops" | "range">>();
+function simTrain(L: number): FeedTrain | null {
+  const st = useApp.getState();
+  const res = st.result;
+  if (!res) return null;
+  const sm = sampleAt(res, st.t);
+  const dir = res.req.run.direction;
+  const toKm = (s: number) => (dir === "up" ? s : L - s) / 1000;
+  let fixed = simStops.get(res);
+  if (!fixed) {
+    const lastId = res.schedule[res.schedule.length - 1].id;
+    const depActual = new Map(res.legs.map((l) => [l.from, l.depActual]));
+    const stops = new Map(res.schedule.map((x) => {
+      const t = x.id === lastId ? x.arr : x.dep;
+      const d = depActual.get(x.id);
+      return [x.id, { time: t !== null ? clock(t, false) : null, departed: d !== undefined ? clock(d, false) : null, last: x.id === lastId }];
+    }));
+    const a = toKm(res.schedule[0].s), b = toKm(res.schedule[res.schedule.length - 1].s);
+    fixed = { stops, range: [Math.min(a, b), Math.max(a, b)] };
+    simStops.set(res, fixed);
+  }
+  return { key: res, kmRoute: toKm(sm.s), dir, ...fixed };
+}
+
+export default function MapView({ feed }: { feed?: TrainFeed }) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const data = useApp((s) => s.data);
@@ -67,6 +112,7 @@ export default function MapView() {
     if (!box.current || !data || mapRef.current) return;
     const { route, geo } = data;
     const G = geometry(route);
+    const train = () => (feed ? feed.get() : simTrain(G.L));
     const lons = route.lon, lats = route.lat;
     const map = new maplibregl.Map({
       container: box.current, style: STYLE, attributionControl: { compact: true }, maxPitch: 70, trackResize: false,
@@ -140,7 +186,7 @@ export default function MapView() {
       map.resize();
       applyLimits();
       update(true);
-      if (useApp.getState().follow && useApp.getState().result) map.jumpTo({ zoom: FOLLOW_ZOOM, pitch: FOLLOW_PITCH });
+      if (useApp.getState().follow && train()) map.jumpTo({ zoom: FOLLOW_ZOOM, pitch: FOLLOW_PITCH });
       else overview(0);
     });
 
@@ -166,7 +212,7 @@ export default function MapView() {
     map.on("pitchstart", byUser);
     const resumeTimer = window.setInterval(() => {
       const st = useApp.getState();
-      if (!st.follow && st.resumeAt && st.playing && !down && performance.now() > st.resumeAt) st.setFollow(true);
+      if (!st.follow && st.resumeAt && (feed ? feed.active() : st.playing) && !down && performance.now() > st.resumeAt) st.setFollow(true);
     }, 250);
     // keep the train icon readable at every zoom level
     const scaleIcon = () => marker.getElement().style.setProperty("--s", String(Math.max(0.45, Math.min(1.15, (map.getZoom() - 8) / 7))));
@@ -222,32 +268,27 @@ export default function MapView() {
       }
     }
     showCards();
-    function updateCards(res: SimResult, sNow: number) {
+    function updateCards(tr: FeedTrain) {
       const T = dict(useApp.getState().lang);
-      const up = res.req.run.direction === "up";
-      const stops = new Map(res.schedule.map((x, i) => [x.id, { x, i }]));
-      const depActual = new Map(res.legs.map((l) => [l.from, l.depActual]));
-      const lastId = res.schedule[res.schedule.length - 1].id;
-      const firstS = res.schedule[0].s, lastS = res.schedule[res.schedule.length - 1].s;
       for (const c of cards) {
-        const sSt = up ? c.st.km * 1000 : res.trackLength - c.st.km * 1000;
-        if (sSt < firstS - 5 || sSt > lastS + 5) { if (c.m.getElement().isConnected) c.m.remove(); continue; }
-        const stop = stops.get(c.st.id);
-        const d = sSt - sNow;
+        if (tr.range && (c.st.km < tr.range[0] - 0.005 || c.st.km > tr.range[1] + 0.005)) { if (c.m.getElement().isConnected) c.m.remove(); continue; }
+        const stop = tr.stops?.get(c.st.id);
+        // metres still to go to the station (negative: behind the train)
+        const d = (tr.dir === "up" ? 1 : -1) * (c.st.km - tr.kmRoute) * 1000;
         const passed = d < -30;
         // line 1: "07:45 da jo'naydi" (time + action, in the language's word order); line 2: distance still to go
         let time = "", verb = "", cls = "st-card";
         if (stop) {
-          const isLast = c.st.id === lastId;
-          const tSched = isLast ? stop.x.arr : stop.x.dep;
-          if (passed && depActual.has(c.st.id)) { time = clock(depActual.get(c.st.id)!, false); verb = T.cardDeparted; cls += " passed"; }
-          else { time = tSched !== null ? clock(tSched, false) : ""; verb = isLast ? T.arrives : T.departs; }
-          if (isLast) cls += " last";
-        } else { verb = passed ? T.cardPassed : T.cardNoStop; cls += passed ? " passed nostop" : " nostop"; }
+          if (passed && stop.departed) { time = stop.departed; verb = T.cardDeparted; cls += " passed"; }
+          else { time = stop.time ?? ""; verb = stop.last ? T.arrives : T.departs; }
+          if (stop.last) cls += " last";
+        } else if (tr.stops) { verb = passed ? T.cardPassed : T.cardNoStop; cls += passed ? " passed nostop" : " nostop"; }
+        else if (passed) { verb = T.cardPassed; cls += " passed nostop"; }
         // no distance once the train is at the station (the train itself is right there) or after it
         const dist = passed || Math.abs(d) < 30 ? "" : d >= 1000 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d / 10) * 10} m`;
+        if (!verb && !dist) { if (c.m.getElement().isConnected) c.m.remove(); continue; }
         const tb = time ? `<b>${time}</b>` : "";
-        const line1 = !tb ? esc(verb) : T.timeFirst ? `${tb} ${esc(verb)}` : `${esc(verb)} ${tb}`;
+        const line1 = !tb ? esc(verb || c.st.name) : T.timeFirst ? `${tb} ${esc(verb)}` : `${esc(verb)} ${tb}`;
         const html = `<div class="l1">${line1}</div>${dist ? `<div class="l2">${dist} ${esc(T.distLeft)}</div>` : ""}`;
         const key = cls + html;
         if (cardText.get(c.st.id) !== key) {
@@ -262,11 +303,9 @@ export default function MapView() {
 
     function update(force = false) {
       const st = useApp.getState();
-      const res = st.result;
-      if (!ready || !res) return;
-      const sm = sampleAt(res, st.t);
-      const dir = res.req.run.direction;
-      const kmRoute = (dir === "up" ? sm.s : G.L - sm.s) / 1000;
+      const tr = train();
+      if (!ready || !tr) return;
+      const { dir, kmRoute } = tr;
       const pos = G.at(kmRoute);
       // the icon follows the exact local direction of the track (tangent over ±30 m) ...
       const step = 0.03 * (dir === "up" ? 1 : -1);
@@ -277,7 +316,7 @@ export default function MapView() {
       const turn = ((((trainBearing - camBearing) % 360) + 540) % 360) - 180;
       camBearing = force ? trainBearing : camBearing + turn * (1 - Math.exp(-dt / 0.45));
       marker.setLngLat(pos).setRotation(trainBearing);
-      updateCards(res, sm.s);
+      updateCards(tr);
       if (!marker.getElement().isConnected) marker.addTo(map);
       layoutCards();
       // traveled / remaining colouring along the line
@@ -291,29 +330,46 @@ export default function MapView() {
       if (st.follow && !down && !easing && performance.now() > easingUntil) map.jumpTo({ center: pos, bearing: camBearing, padding: followPad(force ? undefined : dt) });
     }
 
+    /** fly to the train and follow it (zoomed in, tilted) */
+    function followTrain() {
+      update(true);
+      if (!train()) return;
+      const z = map.getZoom();
+      easingUntil = performance.now() + 950;
+      map.easeTo({ center: marker.getLngLat(), bearing: camBearing, zoom: z < 11 ? FOLLOW_ZOOM : z, pitch: FOLLOW_PITCH, padding: followPad(), duration: 900 });
+    }
+
     let prevT = -1, prevRes: unknown = useApp.getState().result, prevFollow = useApp.getState().follow, prevLang = useApp.getState().lang;
     const unsub = useApp.subscribe((s) => {
-      if (s.result !== prevRes) { prevRes = s.result; prevT = s.t; prevFollow = s.follow; update(true); if (!s.follow) overview(800); return; }
+      if (!feed && s.result !== prevRes) { prevRes = s.result; prevT = s.t; prevFollow = s.follow; update(true); if (!s.follow) overview(800); return; }
       if (s.follow !== prevFollow) {
         prevFollow = s.follow;
-        if (s.follow) {
-          update(true);
-          const z = map.getZoom();
-          easingUntil = performance.now() + 950;
-          map.easeTo({ center: marker.getLngLat(), bearing: camBearing, zoom: z < 11 ? FOLLOW_ZOOM : z, pitch: FOLLOW_PITCH, padding: followPad(), duration: 900 });
-        }
+        if (s.follow) followTrain();
       }
-      if (s.t !== prevT) { prevT = s.t; update(); }
+      if (!feed && s.t !== prevT) { prevT = s.t; update(); }
       if (s.lang !== prevLang) { prevLang = s.lang; cardText.clear(); update(true); }
     });
     let wantLimits = false;
     const applyLimits = () => { if (ready && map.getLayer("limits")) map.setLayoutProperty("limits", "visibility", wantLimits ? "visible" : "none"); };
     const onLimits = (e: Event) => { wantLimits = (e as CustomEvent<boolean>).detail; applyLimits(); };
     const onOverview = () => { useApp.getState().setFollow(false); overview(900); };  // no auto-resume after an explicit overview
+    // a live train: a new trip re-fits the map; between the (1 s) messages the train is moved on every frame
+    let prevKey: unknown = feed?.get()?.key ?? null, raf = 0;
+    const unsubFeed = feed?.subscribe(() => {
+      const k = feed.get()?.key ?? null;
+      if (k !== prevKey) {
+        prevKey = k;
+        if (!ready) return;
+        if (useApp.getState().follow && k !== null) followTrain();
+        else { update(true); overview(800); }
+      }
+    });
+    const frame = () => { if (feed?.active()) update(); raf = requestAnimationFrame(frame); };
+    if (feed) raf = requestAnimationFrame(frame);
     window.addEventListener("map:limits", onLimits);
     window.addEventListener("map:overview", onOverview);
-    return () => { window.clearInterval(resumeTimer); window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); window.removeEventListener("pointercancel", onUp); ro.disconnect(); unsub(); window.removeEventListener("map:limits", onLimits); window.removeEventListener("map:overview", onOverview); map.remove(); mapRef.current = null; };
-  }, [data]);
+    return () => { cancelAnimationFrame(raf); unsubFeed?.(); window.clearInterval(resumeTimer); window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); window.removeEventListener("pointercancel", onUp); ro.disconnect(); unsub(); window.removeEventListener("map:limits", onLimits); window.removeEventListener("map:overview", onOverview); map.remove(); mapRef.current = null; };
+  }, [data, feed]);
 
   return <div ref={box} className="map" aria-label={T.mapLabel} />;
 }

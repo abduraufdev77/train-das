@@ -1020,9 +1020,19 @@ def live_trip_report(trip_id: str, request: Request) -> dict:
 
 
 @app.post("/live/trip/{trip_id}/finish")
-def live_trip_finish(trip_id: str, request: Request) -> dict:
-    t = _get_trip(request.app.state, trip_id, create=False)
-    return t.handle({"type": "finish"})[-1]
+async def live_trip_finish(trip_id: str, request: Request) -> dict:
+    """Close a trip now. A virtual train or replay that is still playing stops first."""
+    state = request.app.state
+    # a trip left open by a server restart is rebuilt from its folder
+    t = _get_trip(state, trip_id, create=TRIP_ID_RE.match(trip_id or "") is not None and (LIVE_DIR / trip_id).is_dir())
+    task = state.feeders.get(trip_id)
+    if task is not None:
+        task.cancel()
+        try:
+            await task  # waits for a packet already being handled
+        except asyncio.CancelledError:
+            pass
+    return (await run_in_threadpool(t.handle, {"type": "finish"}))[-1]
 
 
 class VirtualRequest(BaseModel):

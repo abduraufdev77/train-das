@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { Advisor, DriverKind, RlPlan, RouteData, Run, Season, SimResult, StockCatalog, Timetable } from "./engine/types";
+import type { Advisor, DriverKind, RlPlan, RouteData, Run, Season, SimRequest, SimResult, StockCatalog, Timetable } from "./engine/types";
 import { runSimulation } from "./lib/simClient";
 import type { Lang } from "./lib/i18n";
 
@@ -10,7 +10,7 @@ export interface TripConfig {
   advisor: Advisor;
 }
 
-interface StaticData {
+export interface StaticData {
   route: RouteData; geo: GeoJSON.FeatureCollection; stock: StockCatalog; defaults: Timetable;
   /** the RL model's speed plan mapped onto our track (null if the file is missing) */
   rl: RlPlan | null;
@@ -59,13 +59,10 @@ export const useApp = create<AppState>()(
         const run = timetable.runs.find((r) => r.id === trip.runId) ?? timetable.runs[0];
         set({ simStatus: "running", simError: null, playing: false });
         try {
-          const result = await runSimulation({
-            route: data.route, stock: data.stock[trip.stockId], stockId: trip.stockId, stations: timetable.stations,
-            run, driver: trip.driver, passengers: trip.passengers, season: trip.season, seed: trip.seed,
-            // "on time" re-times the model's all-stops plan, so it is for regular (all-stops) services only
-            advisor: !data.rl ? "planner" : trip.advisor === "rl_ontime" && run.service === "express" ? "rl" : trip.advisor,
-            rl: data.rl ? data.rl[run.direction] : null,
-          });
+          const result = await runSimulation(simRequest(data, {
+            stockId: trip.stockId, stations: timetable.stations, run, driver: trip.driver, passengers: trip.passengers,
+            season: trip.season, seed: trip.seed, advisor: trip.advisor,
+          }));
           set({ result, simStatus: "idle", t: result.schedule[0].dep ?? 0, follow: false });
         } catch (e) {
           set({ simStatus: "error", simError: (e as Error).message });
@@ -91,6 +88,16 @@ export const useApp = create<AppState>()(
     },
   ),
 );
+
+/** The full simulation request: the trip setup plus the line, the train and the RL plan. */
+export function simRequest(data: StaticData, r: Omit<SimRequest, "route" | "stock" | "rl">): SimRequest {
+  return {
+    ...r, route: data.route, stock: data.stock[r.stockId],
+    // "on time" re-times the model's all-stops plan, so it is for regular (all-stops) services only
+    advisor: !data.rl ? "planner" : r.advisor === "rl_ontime" && r.run.service === "express" ? "rl" : r.advisor,
+    rl: data.rl ? data.rl[r.run.direction] : null,
+  };
+}
 
 export const runById = (tt: Timetable | null, id: string): Run | undefined => tt?.runs.find((r) => r.id === id);
 

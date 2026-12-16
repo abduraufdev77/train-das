@@ -245,8 +245,10 @@ The code is in `live/`; the line, timetable and model plan come from the web app
 | `stops.json`, `summary.json` | stops with arrival vs scheduled departure; totals |
 
 **Other endpoints.**
-- `GET /live/trips` (newest first, with each trip's summary), `GET /live/trip/<trip>`,
-  `POST /live/trip/<trip>/finish`.
+- `GET /live/trips` (newest first, with each trip's summary), `GET /live/trip/<trip>`.
+- `POST /live/trip/<trip>/finish` closes a trip now. A virtual train or replay that is
+  still playing stops first; a trip left open by a server restart is rebuilt from its
+  folder and closed.
 - `GET /live/trip/<trip>/report`: summary, stops with names, up to 500 points along
   the trip (`km`, speed, limit, advice, energy of the train and of the model) and the
   path, for the phone's trip report.

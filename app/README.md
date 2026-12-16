@@ -14,19 +14,25 @@ the phone's Wi-Fi hotspot.
   A packet leaves the disk queue only after the laptop acks it. The service keeps
   running with the screen off and after the app is swiped away; if Android kills it,
   it comes back (START_STICKY) and goes on with the same trip.
-- **Phone, JS (`App.tsx`, `src/`).** Three tabs, in the web app's style:
-  - **Safar**: a new trip, then the driver display (advice, speed with its limit,
-    next stop with departure and time left, energy, link and GPS). The display is fed
+- **Phone, UI (`App.tsx`).** A WebView that shows the web app (`../web`), built in
+  "app" mode, so the screens and components are the same as on
+  train-das.vercel.app. Four tabs:
+  - **Live**: a new trip, then the driver display (advice, speed with its limit,
+    next stop with departure and time left, energy, link and GPS). The trip's mode is
+    **Real trip** (the phone records, the server advises) or **Simulation** (the
+    server drives a virtual train and the app shows its display). The display is fed
     by the service; closing the UI does not touch the recording.
-  - **Safarlar**: the trips on the laptop. A trip's report: totals, the route on a
-    map of the line (drawn from `src/data/line.json`, no map tiles, works offline),
-    speed and energy along the trip, stops, and the files to download into the
-    phone's `Download/TrainDAS` folder.
-  - **Sozlamalar**: laptop address, language, phone position, battery saving, and a
-    virtual train for trying the app without a train.
+  - **Simulator**: the web simulator, offline, on the phone. Each run that is played
+    is kept as a report.
+  - **Reports**: every live trip on the server and every simulator run. A live
+    trip's report: totals, speed and energy along the trip, stops, and the files to
+    download into the phone's `Download/TrainDAS` folder.
+  - **Settings**: the web settings plus server IP, phone position and battery
+    saving. The language is English or Uzbek (English by default); the trip
+    notification uses the language the app had when the trip started.
 
-  `src/data/line.json` is made from `web/public/data/route.json` by
-  `python3 scripts/make-line.py`.
+  The page talks to the app through a small bridge (`web/src/app/native.ts`,
+  `App.tsx`): HTTP to the server, trip start and finish, battery saving, downloads.
 - **Laptop.** Works out position and speed, runs the model, writes the trip files
   (`server/README.md`, "Live trips").
 
@@ -35,7 +41,7 @@ the phone's Wi-Fi hotspot.
 Needs JDK 17+ (Android Studio's own works), the Android SDK and Node 20+.
 
 ```bash
-npm install
+npm install && (cd ../web && npm install)
 ```
 
 ```bash
@@ -46,41 +52,46 @@ cd android && JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/
 adb install -r -g android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The debug APK carries its JS bundle, so it runs without Metro. `npm start` with
-`npx react-native run-android` is only for working on the UI.
+The gradle build first runs `npm run build:app` in `../web` and puts the page into
+the APK's assets (`-PskipWebBuild` skips that step). The debug APK carries its JS
+bundle, so it runs without Metro. The map tiles (OpenFreeMap) need internet; the
+rest works offline.
 
-Checks: `npx tsc --noEmit`, `npx eslint App.tsx src`, `npx jest`.
+Checks: `npx tsc --noEmit`, `npx eslint App.tsx src`, `npx jest`; for the page, the
+checks in `../web`.
 
 ## On the train
 
 1. Laptop: start the server (`server/docker-compose.yaml`), join the phone's hotspot,
    note the laptop's address (`ipconfig getifaddr en0`).
-2. Phone: allow location and notifications; turn battery saving off for the app (the
-   Safar tab shows a button when it is on).
-3. Sozlamalar: laptop address (for example `192.168.43.20:8000`), "Tekshirish".
-4. Safar:
-   - **Faqat yozish** records only; the driver display shows no advice.
-     **Tavsiya bilan** shows it.
+2. Phone: allow location and notifications; turn battery saving off for the app
+   (Settings shows a button when it is on).
+3. Settings: server IP (the laptop's address, for example `192.168.43.20:8000`),
+   "Check".
+4. Live, ▶, mode **Real trip**:
+   - **Record only** records; the driver display shows no advice.
+     **With advice** shows it.
    - Direction and service can stay on auto: the direction comes from the movement,
      the service from the timetable at the start station.
    - The start can be anywhere: at a station or between stations.
-5. "Safarni boshlash". The notification shows next stop, speed, link and the queue.
+5. "Start trip". The notification shows next stop, speed, link and the queue.
 6. The trip ends by itself after 1 minute standing at the last station. Before that,
-   "Safarni yakunlash" ends it: sensors stop at once, the rest of the queue goes to
+   ■ then "Finish" ends it: sensors stop at once, the rest of the queue goes to
    the laptop, then the laptop writes the result files and the service stops. With no
    link this waits; nothing is lost. Either way the app then opens the trip's report.
-   "Yozuvni bekor qilish" stops recording without closing the trip on the laptop.
+   "Stop" stops recording without closing the trip on the laptop.
 
 If the phone restarts during a trip, opening the app starts the same trip again.
 
 The files are in `server/data/live/<trip>/`: `live_feed.csv` (the web Live page's
 download format), `rows_1s.csv`, `bins_50m.csv`, `result_50m.csv` (same columns as
 the RL `result_50m.csv`), `stops.json`, `summary.json` and the raw log. The report in
-the Safarlar tab saves any of them to the phone.
+the Reports tab saves any of them to the phone.
 
 ## Without a train
 
-- **Virtual train** in Sozlamalar: the server drives a train itself and the app shows
-  its display.
+- **Simulation** mode in Live: the server drives a virtual train from any station and
+  the app shows its display.
+- **Simulator** tab: the web simulator, with no server.
 - **Emulator:** the app reaches the laptop at `10.0.2.2:8000`; GPS can be driven with
   `adb emu geo fix <lon> <lat> <alt> <sats> <knots>` once a second.

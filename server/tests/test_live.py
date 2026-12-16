@@ -362,6 +362,18 @@ def test_virtual_source_runs_to_the_end(client):
     json.loads(client.get("/live/trip/v1/file/summary.json").text)
 
 
+def test_finishing_a_virtual_train_stops_it(client):
+    r = client.post("/live/virtual", json={"start_station": "TJN", "direction": "up", "speed": 1,
+                                           "trip_id": "v2"})
+    assert r.status_code == 200, r.text
+    r = client.post("/live/trip/v2/finish")
+    assert r.status_code == 200, r.text
+    info = client.get("/live/trip/v2").json()
+    assert info["finished"]
+    assert "v2" not in client.app.state.feeders
+    assert client.post("/live/trip/no-such-trip/finish").status_code == 404
+
+
 def test_a_long_gps_loss_does_not_run_away_and_relocks_far_away():
     """An hour without GNSS (phone GPS died, emulator feed stopped): the speed is held,
     never above the line's top speed, and fixes far from the guess relock the filter."""

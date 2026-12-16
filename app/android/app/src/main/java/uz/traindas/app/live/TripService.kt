@@ -33,6 +33,10 @@ class TripService : Service(), Link.Listener {
   private lateinit var sensorHandler: Handler
   private lateinit var netHandler: Handler
   private var cfg: TripConfig? = null
+  private var uz = false // the notification's language (the app's language at the trip start)
+
+  /** English or Uzbek, as the app was set when the trip started. */
+  private fun tx(en: String, uzText: String) = if (uz) uzText else en
   private var store: PacketStore? = null
   private var hub: SensorHub? = null
   private var link: Link? = null
@@ -80,6 +84,8 @@ class TripService : Service(), Link.Listener {
       stopSelf()
       return START_NOT_STICKY
     }
+    uz = config.lang == "uz"
+    createChannel()
     startForegroundNow("…")
     if (cfg?.tripId != config.tripId) begin(config)
     return START_STICKY
@@ -210,7 +216,7 @@ class TripService : Service(), Link.Listener {
   // ── notification ──────────────────────────────────────────────────────────
   private fun createChannel() {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      val ch = NotificationChannel(CHANNEL, getString(R.string.trip_channel), NotificationManager.IMPORTANCE_LOW)
+      val ch = NotificationChannel(CHANNEL, tx("Trip recording", "Safar yozuvi"), NotificationManager.IMPORTANCE_LOW)
       (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(ch)
     }
   }
@@ -222,12 +228,12 @@ class TripService : Service(), Link.Listener {
       PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     return NotificationCompat.Builder(this, CHANNEL)
       .setSmallIcon(R.mipmap.ic_launcher)
-      .setContentTitle(getString(R.string.trip_recording))
+      .setContentTitle(tx("Recording the trip", "Safar yozilmoqda"))
       .setContentText(text)
       .setOngoing(true)
       .setOnlyAlertOnce(true)
       .setContentIntent(open)
-      .addAction(0, getString(R.string.trip_stop), stop)
+      .addAction(0, tx("Stop", "To'xtatish"), stop)
       .build()
   }
 
@@ -241,7 +247,7 @@ class TripService : Service(), Link.Listener {
     val link = link?.state ?: "idle"
     val parts = mutableListOf<String>()
     st?.optJSONObject("next_stop")?.let { parts.add("${it.optString("name")} ${it.optInt("dist_m")} m") }
-    st?.optDouble("speed_kmh")?.takeIf { !it.isNaN() }?.let { parts.add("${it.toInt()} km/h") }
+    st?.optDouble("speed_kmh")?.takeIf { !it.isNaN() }?.let { parts.add("${it.toInt()} ${tx("km/h", "km/soat")}") }
     parts.add(if (link == "connected") "✓" else "⨯ $link")
     parts.add("${store?.pending() ?: 0}")
     (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(NOTIF_ID, notification(parts.joinToString(" · ")))

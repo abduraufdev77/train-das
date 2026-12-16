@@ -9,6 +9,7 @@ import { useApp } from "../store";
 import { clock, fmt, mmss, motRefAt, sampleAt } from "../lib/format";
 import { useT } from "../lib/i18n";
 import type { LegResult } from "../engine/types";
+import { IS_APP } from "../lib/env";
 
 const RATES = [1, 5, 10, 30, 60];
 /** how long the per-station energy card stays on screen (real time) */
@@ -111,6 +112,8 @@ export default function SimulatorPage() {
 
   const togglePlay = () => {
     if (!res) return;
+    // the phone app keeps every simulated trip that was played as a report
+    if (IS_APP && !playing && timetable) import("../app/simReports").then((m) => m.saveSim(res, timetable.stations));
     if (sm?.done) { setT(t0); setFollow(true); setPlaying(true); return; }
     if (!playing) setFollow(true);
     setPlaying(!playing);

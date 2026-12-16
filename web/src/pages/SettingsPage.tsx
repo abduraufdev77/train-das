@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useMemo, useRef, useState } from "react";
+import { IS_APP } from "../lib/env";
 import { useApp } from "../store";
 import { legMinimums } from "../engine/sim";
 import { clock, mmss, toSec } from "../lib/format";
@@ -6,6 +7,9 @@ import { LANGS, useT } from "../lib/i18n";
 import type { Direction, Run, Timetable } from "../engine/types";
 
 type Tab = "timetable" | "dwell";
+
+/** the phone app's own settings (server IP, phone), above the timetable */
+const AppSettings = IS_APP ? lazy(() => import("../app/AppSettings")) : null;
 
 export default function SettingsPage() {
   const { timetable, data, setTimetable, resetTimetable, simulate, trip, lang, setLang } = useApp();
@@ -96,6 +100,8 @@ export default function SettingsPage() {
         <h1>{T.settingsTitle}</h1>
         <p className="meta">{T.settingsMeta}</p>
       </header>
+
+      {AppSettings && <Suspense fallback={null}><AppSettings /></Suspense>}
 
       <div className="seg tabs">
         <button className={tab === "timetable" ? "on" : ""} onClick={() => setTab("timetable")}>{T.tabTimetable}</button>

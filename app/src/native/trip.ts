@@ -13,6 +13,7 @@ export interface TripConfig {
   direction?: Direction | null;
   run?: string | null;
   phoneFromFrontM?: number;
+  lang?: 'en' | 'uz'; // the notification's language
 }
 
 /** The service's own status, once a second. */

@@ -1,13 +1,17 @@
 import { Link } from "react-router-dom";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import type { SimResult } from "../engine/types";
+import { SIM_PATH } from "../lib/env";
 import { EnergyChart, LegSpeedChart, RouteCompareChart } from "../components/Charts";
 import { useApp } from "../store";
 import { clock, fmt, mmss } from "../lib/format";
 import { useT } from "../lib/i18n";
 import InfoTip from "../components/InfoTip";
 
-export default function ReportPage() {
-  const { result: res, timetable, data } = useApp();
+/** The simulated trip's report: the simulator's current trip, or a saved one (`res`) in the phone app's Reports. */
+export default function ReportPage({ res: given, top }: { res?: SimResult; top?: ReactNode }) {
+  const { result: current, timetable, data } = useApp();
+  const res = given ?? current;
   const [leg, setLeg] = useState(0);
   const T = useT();
   if (!res || !timetable) {
@@ -15,12 +19,12 @@ export default function ReportPage() {
       <div className="page empty">
         <h1>{T.reportTitle}</h1>
         <p>{T.reportEmpty}</p>
-        <Link className="btn-primary" to="/">{T.toSimulator}</Link>
+        <Link className="btn-primary" to={SIM_PATH}>{T.toSimulator}</Link>
       </div>
     );
   }
   const S = res.summary;
-  const names = Object.fromEntries(timetable.stations.map((s) => [s.id, s.name]));
+  const names = Object.fromEntries(res.schedule.map((s) => [s.id, s.name]));
   const first = res.schedule[0], last = res.schedule[res.schedule.length - 1];
   const maxLeg = Math.max(...res.legs.map((l) => Math.max(l.energy, l.refEnergy)));
   const good = S.saving <= 0.5;
@@ -39,6 +43,7 @@ export default function ReportPage() {
 
   return (
     <div className="page report">
+      {top}
       <header className="page-head">
         <span className="eyebrow">{T.energyReport}</span>
         <h1>{first.name} → {last.name}</h1>

@@ -47,6 +47,7 @@ class TripModule(private val ctx: ReactApplicationContext) : ReactContextBaseJav
         direction = if (config.hasKey("direction")) config.getString("direction")?.takeIf { it == "up" || it == "down" } else null,
         run = if (config.hasKey("run")) config.getString("run")?.ifBlank { null } else null,
         phoneFromFrontM = if (config.hasKey("phoneFromFrontM")) config.getDouble("phoneFromFrontM") else 0.0,
+        lang = if (config.hasKey("lang") && config.getString("lang") == "uz") "uz" else "en",
       )
       val i = Intent(ctx, TripService::class.java).putExtra(TripService.EXTRA_CONFIG, cfg.toJson().toString())
       ContextCompat.startForegroundService(ctx, i)

@@ -1,13 +1,19 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { HashRouter, NavLink, Route, Routes } from "react-router-dom";
 import { useApp } from "./store";
 import SimulatorPage from "./pages/SimulatorPage";
 import ReportPage from "./pages/ReportPage";
 import SettingsPage from "./pages/SettingsPage";
 import { useT } from "./lib/i18n";
+import { IS_APP, SIM_PATH } from "./lib/env";
+import { loadStatic } from "./lib/loadData";
+import { TAB_ICONS } from "./lib/tabs";
 
-const base = import.meta.env.BASE_URL + "data/";
-const load = (f: string) => fetch(base + f).then((r) => { if (!r.ok) throw new Error(`${f}: ${r.status}`); return r.json(); });
+// the phone app's own tabs (left out of the web build)
+const LivePage = IS_APP ? lazy(() => import("./app/LivePage")) : null;
+const ReportsPage = IS_APP ? lazy(() => import("./app/ReportsPage")) : null;
+const AppRuntime = IS_APP ? lazy(() => import("./app/AppRuntime")) : null;
+const AppTabs = IS_APP ? lazy(() => import("./app/AppTabs")) : null;
 
 /** Advances the playback clock; runs app-wide so the trip keeps moving while other tabs are open. */
 function usePlayback() {
@@ -31,9 +37,9 @@ function usePlayback() {
 }
 
 const TABS = [
-  { to: "/", label: "tabSim", icon: "M4 15l8-11 8 11M7 20h10M12 4v16" },
-  { to: "/hisobot", label: "tabReport", icon: "M5 20V10M12 20V4M19 20v-7" },
-  { to: "/sozlamalar", label: "tabSettings", icon: "M4 7h10M18 7h2M4 17h4M12 17h8M14 4v6M8 14v6" },
+  { to: "/", label: "tabSim", icon: TAB_ICONS.sim },
+  { to: "/hisobot", label: "tabReport", icon: TAB_ICONS.report },
+  { to: "/sozlamalar", label: "tabSettings", icon: TAB_ICONS.settings },
 ] as const;
 
 export default function App() {
@@ -42,10 +48,7 @@ export default function App() {
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   usePlayback();
   useEffect(() => {
-    Promise.all([load("route.json"), load("route.geojson"), load("rolling_stock.json"), load("timetable_default.json"),
-      load("rl_plan.json").catch(() => null)])
-      .then(([route, geo, stock, defaults, rl]) => setData({ route, geo, stock, defaults, rl }))
-      .catch((e) => useApp.setState({ simStatus: "error", simError: e.message }));
+    loadStatic().then(setData).catch((e) => useApp.setState({ simStatus: "error", simError: e.message }));
   }, [setData]);
   useEffect(() => { if (data && !result) simulate(); }, [data, result, simulate]);
 
@@ -54,21 +57,37 @@ export default function App() {
       <div className="app">
         <main className="screen">
           {!data ? <div className="page empty"><p>{simError ? T.loadError(simError) : T.loading}</p></div> : (
-            <Routes>
-              <Route path="/" element={<SimulatorPage />} />
-              <Route path="/hisobot" element={<ReportPage />} />
-              <Route path="/sozlamalar" element={<SettingsPage />} />
-            </Routes>
+            IS_APP && LivePage && ReportsPage ? (
+              <Suspense fallback={null}>
+                <Routes>
+                  <Route path="/" element={<LivePage />} />
+                  <Route path={SIM_PATH} element={<SimulatorPage />} />
+                  <Route path="/hisobot" element={<ReportsPage />} />
+                  <Route path="/hisobot/:kind/:id" element={<ReportsPage />} />
+                  <Route path="/sozlamalar" element={<SettingsPage />} />
+                </Routes>
+              </Suspense>
+            ) : (
+              <Routes>
+                <Route path="/" element={<SimulatorPage />} />
+                <Route path="/hisobot" element={<ReportPage />} />
+                <Route path="/sozlamalar" element={<SettingsPage />} />
+              </Routes>
+            )
           )}
         </main>
-        <nav className="tabbar" aria-label={T.sections}>
-          {TABS.map((t) => (
-            <NavLink key={t.to} to={t.to} end className={({ isActive }) => (isActive ? "on" : "")}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={t.icon} /></svg>
-              <span>{T[t.label]}</span>
-            </NavLink>
-          ))}
-        </nav>
+        {IS_APP && AppTabs && AppRuntime ? (
+          <Suspense fallback={null}><AppTabs /><AppRuntime /></Suspense>
+        ) : (
+          <nav className="tabbar" aria-label={T.sections}>
+            {TABS.map((t) => (
+              <NavLink key={t.to} to={t.to} end className={({ isActive }) => (isActive ? "on" : "")}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d={t.icon} /></svg>
+                <span>{T[t.label]}</span>
+              </NavLink>
+            ))}
+          </nav>
+        )}
       </div>
     </HashRouter>
   );
