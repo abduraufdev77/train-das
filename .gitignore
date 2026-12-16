@@ -29,3 +29,6 @@ logs/
 !.vscode/extensions.json
 .idea/
 *.sw?
+
+# Keep env templates
+!.env.example

@@ -1,0 +1,39 @@
+# Everything for the live experiment: inference server + simulator, and the web app.
+#
+#   docker compose up -d --build     first time, and after pulling new code
+#   docker compose up -d             later starts
+#   docker compose down              stop
+#
+# Then open http://localhost:8080 . The database, session files and live trips
+# (data/live/<trip>/: raw.jsonl, rows_1s.csv, bins_50m.csv, result_50m.csv) are kept in ./data.
+# The phone connects to ws://<laptop IP>:8000/ws/phone.
+# WEB_DIR (in .env or the shell) points at the train-das web app, default ../web.
+# The simulator is built from ../netrainsim (git submodule update --init).
+
+services:
+  api:
+    build:
+      context: .
+      additional_contexts:
+        netrainsim: ../netrainsim
+        webdata: ../web/public/data
+    image: erl-inference:latest
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+    environment:
+      CORS_ORIGINS: "*"
+
+  web:
+    build:
+      context: docker/web
+      additional_contexts:
+        web: ${WEB_DIR:-../web}
+    image: erl-live-web:latest
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
