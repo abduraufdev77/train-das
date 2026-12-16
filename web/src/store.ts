@@ -62,7 +62,9 @@ export const useApp = create<AppState>()(
           const result = await runSimulation({
             route: data.route, stock: data.stock[trip.stockId], stockId: trip.stockId, stations: timetable.stations,
             run, driver: trip.driver, passengers: trip.passengers, season: trip.season, seed: trip.seed,
-            advisor: data.rl ? trip.advisor : "planner", rl: data.rl ? data.rl[run.direction] : null,
+            // "on time" re-times the model's all-stops plan, so it is for regular (all-stops) services only
+            advisor: !data.rl ? "planner" : trip.advisor === "rl_ontime" && run.service === "express" ? "rl" : trip.advisor,
+            rl: data.rl ? data.rl[run.direction] : null,
           });
           set({ result, simStatus: "idle", t: result.schedule[0].dep ?? 0, follow: false });
         } catch (e) {

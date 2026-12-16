@@ -212,6 +212,15 @@ python3 -I generator/import_rl.py .
 - On the 07:46 forward run the model saves 162 kWh (19 %) but is late at 12 of 23 stops (2:07 at Xo'jakent), and the real trip is late at 22 of 23 stops (0:23 at Xo'jakent). The model was trained against one whole-trip deadline with no stations, so it is early on the first half and late on the second. Fixing that (deadlines per stop) is up to the model team.
 - Neither recording stands at stations: both slow to about 5–20 km/h at each stop and go on, with no dwell.
 - The viewer's "on time" means the whole trip fits one deadline (7656 s ≤ 7680 s). Running straight through, the model passes every stop ahead of its departure time and reaches Xo'jakent 6.5 min early. It becomes late only because a train may not leave a stop before its departure time: the time it gains on the first half is lost waiting, and after Chirchiq its legs are slower than the timetable allows.
+- **"RL model, on time"** (Advice source, regular services only; code in `web/src/engine/ontime.ts`): the model's own speed curve, re-timed section by section to the time the timetable gives (next departure − this departure − 10 s). Where the model would be early its curve is scaled down, where it would be late it is scaled up, within the speed limits. Our physics only measures how much a section's run time and energy change with the scale; those ratios are applied to the model's own NeTrainSim time and energy, so an unchanged section keeps exactly the model's numbers.
+
+  | Run | Model | Model, on time |
+  |---|---|---|
+  | 07:46 up | 702.7 kWh, late at 12 of 23 | 707.0 kWh (+4.3), late at 1 (G'azalkent → Bo'stonliq, 1 s: 3:00 is below what the limits allow) |
+  | 13:32 up | 702.7 kWh, late at 10 | 679.1 kWh (−23.6), late at 0 |
+  | 05:20 down | 131.2 kWh, late at 5 | 101.9 kWh (−29.3), late at 0 |
+
+  Express services are left out: the model's plan stops at every station, so it cannot be re-timed to an express timetable.
 - The built-in planner mode still simulates the physics itself (with auxiliary energy, stops and driver styles).
 
 Data licences: geometry © OpenStreetMap contributors (ODbL). Elevation: NASA SRTM.

@@ -1,3 +1,4 @@
+import type { OnTimeLeg } from "./ontime";
 export type Direction = "up" | "down";
 export type Season = "winter" | "spring" | "summer" | "autumn";
 export type DriverKind = "das_perfect" | "das_follower" | "experienced" | "aggressive";
@@ -28,8 +29,8 @@ export interface StationDef { id: string; name: string; name_ru: string; kind: s
 export interface Run { id: string; direction: Direction; service: "regular" | "express"; times: Record<string, string> }
 export interface Timetable { version: number; source?: string; stations: StationDef[]; runs: Run[] }
 
-/** Where the advised speed comes from: the RL model's plan or the built-in timetable planner. */
-export type Advisor = "rl" | "planner";
+/** Where the advised speed comes from: the RL model's plan, the same plan re-timed to reach every stop on time, or the built-in planner. */
+export type Advisor = "rl" | "rl_ontime" | "planner";
 /** RL speed plan for one direction on our 50 m grid (s = that direction's own distance from its first station). */
 export interface RlPlanDir {
   sug: number[]; v: (number | null)[]; coast: number[]; t: number[]; e: number[]; limit: number[];
@@ -95,9 +96,13 @@ export interface TripSummary {
   lateStops: number; refLateStops: number; refArrivalDelay: number;
   /** RL mode: both runs are replays of NeTrainSim recordings (model / real trip), motor energy only */
   replay: boolean;
+  /** "model, on time": the model's own run as trained (energy kWh, delay at the last stop s, late stops) */
+  model?: { energy: number; arrivalDelay: number; lateStops: number };
 }
 export interface SimResult {
   req: Omit<SimRequest, "route" | "stock" | "stations" | "rl">;
   schedule: SchedStop[]; log: LogRow[]; legs: LegResult[]; profile: ProfilePoint[];
   deviations: Deviation[]; summary: TripSummary; trackLength: number; computeMs: number;
+  /** "model, on time": its speed on the 50 m grid (km/h) and how each leg was re-timed */
+  onTime?: { v: number[]; legs: OnTimeLeg[] };
 }

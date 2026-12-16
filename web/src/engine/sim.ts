@@ -1,6 +1,7 @@
 /* Trip simulation — TypeScript port of generator/sim.py (schedule, online DAS, driver models, physics loop,
  * 50 m profile, deviation sections and the Uzbek trip report). Keep in sync with the Python generator. */
 import { minTime, plan, type Plan } from "./das";
+import { onTimePlan } from "./ontime";
 import { Track, Train } from "./physics";
 import type {
   AdviceMode, Deviation, DriverKind, DriverMode, LegResult, LogRow, ProfilePoint, RlPlanDir, Run, SchedStop, SimRequest,
@@ -444,10 +445,14 @@ export function simulate(req: SimRequest): SimResult {
   if (sched.length < 2) throw new Error("A service needs times at two stations at least");
   const names: Record<string, string> = Object.fromEntries(req.stations.map((s: StationDef) => [s.id, s.name]));
 
-  const rl = req.advisor === "rl" ? req.rl : null;
-  if (req.advisor === "rl" && (!rl || rl.sug.length < Math.floor(track.length / 50))) throw new Error("RL plan is missing or does not cover the route");
-  // RL mode: "with advice" is the model's own run and "actual" is the real trip, both replayed from NeTrainSim
-  const ref = rl ? replayTrip(track, sched, rl, rl, 50) : runTrip(track, train, sched, new Driver("das_perfect", rngFrom(1), track), rl);
+  const rl = req.advisor !== "planner" ? req.rl : null;
+  if (req.advisor !== "planner" && (!rl || rl.sug.length < Math.floor(track.length / 50))) throw new Error("RL plan is missing or does not cover the route");
+  // RL mode: "with advice" is the model's own run and "actual" is the real trip, both replayed from NeTrainSim.
+  // "Model, on time": "with advice" is the model's run re-timed leg by leg to reach every stop by its departure.
+  const ot = rl && req.advisor === "rl_ontime" ? onTimePlan(track, train, sched, rl) : null;
+  const model = rl ? replayTrip(track, sched, rl, rl, 50) : null;
+  const ref = ot ? replayTrip(track, sched, ot, { ...rl!, sug: ot.sug, coast: ot.coast }, 50)
+    : model ?? runTrip(track, train, sched, new Driver("das_perfect", rngFrom(1), track), rl);
   const act = rl ? (rl.driver ? replayTrip(track, sched, rl.driver, rl, 50) : ref)
     : req.driver === "das_perfect" ? ref : runTrip(track, train, sched, new Driver(req.driver, rngFrom(req.seed), track), rl);
 
@@ -474,10 +479,12 @@ export function simulate(req: SimRequest): SimResult {
     // a stop is late when the train gets there after its departure time (RL mode) or its arrival time (planner)
     lateStops: act.legs.filter((l) => l.arrDelay > 0).length, refLateStops: ref.legs.filter((l) => l.arrDelay > 0).length,
     refArrivalDelay: ref.legs[ref.legs.length - 1].arrDelay, replay: !!rl,
+    model: ot && model ? { energy: model.eTr / 3.6e6, arrivalDelay: model.legs[model.legs.length - 1].arrDelay,
+      lateStops: model.legs.filter((l) => l.arrDelay > 0).length } : undefined,
     reportUz: reportUz(energy, refEnergy, delay, devs),
   };
   const { route: _r, stock: _s, stations: _st, rl: _rl, ...meta } = req;
   void _r; void _s; void _st; void _rl;
   return { req: meta, schedule: sched, log: act.log, legs, profile, deviations: devs, summary,
-    trackLength: track.length, computeMs: performance.now() - t0 };
+    trackLength: track.length, computeMs: performance.now() - t0, onTime: ot ? { v: ot.v, legs: ot.legs } : undefined };
 }

@@ -14,6 +14,8 @@ export default function TripPicker({ open, onClose }: { open: boolean; onClose: 
   if (!timetable) return null;
   const runs = timetable.runs.filter((r) => r.direction === dir).sort((a, b) => Object.values(a.times)[0].localeCompare(Object.values(b.times)[0]));
   const start = async () => { await simulate(); onClose(); };
+  // "on time" re-times the model's all-stops plan: regular services only
+  const express = current?.service === "express";
 
   return (
     <Sheet open={open} onClose={onClose} title={T.tripSetup}
@@ -49,16 +51,16 @@ export default function TripPicker({ open, onClose }: { open: boolean; onClose: 
       <fieldset className="pick">
         <legend>{T.advisorLegend}</legend>
         <div className="seg">
-          {(["rl", "planner"] as Advisor[]).map((a) => (
-            <button key={a} className={trip.advisor === a ? "on" : ""} disabled={a === "rl" && !data?.rl} onClick={() => setTrip({ advisor: a })}>
-              {a === "rl" ? T.advisorRl : T.advisorPlanner}
+          {(["rl", "rl_ontime", "planner"] as Advisor[]).map((a) => (
+            <button key={a} className={trip.advisor === a ? "on" : ""} disabled={(a !== "planner" && !data?.rl) || (a === "rl_ontime" && express)} onClick={() => setTrip({ advisor: a })}>
+              {a === "rl" ? T.advisorRl : a === "rl_ontime" ? T.advisorRlOnTime : T.advisorPlanner}
             </button>
           ))}
         </div>
-        <p className="hint">{T.advisorHint}</p>
+        <p className="hint">{T.advisorHint}{express ? ` ${T.onTimeRegularOnly}` : ""}</p>
       </fieldset>
 
-      {trip.advisor === "rl" && data?.rl?.driver_totals ? (
+      {trip.advisor !== "planner" && data?.rl?.driver_totals ? (
       <fieldset className="pick">
         <legend>{T.driverLegend}</legend>
         <p className="hint">{T.rtDriverHint}</p>

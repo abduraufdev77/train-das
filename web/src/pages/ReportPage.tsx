@@ -26,7 +26,10 @@ export default function ReportPage() {
   const good = S.saving <= 0.5;
   // RL mode: the model's own NeTrainSim run vs the real trip (recorded speeds run through NeTrainSim)
   const dir = res.req.run.direction;
-  const plan = res.req.advisor === "rl" ? data?.rl?.[dir] : undefined;
+  const plan = res.req.advisor !== "planner" ? data?.rl?.[dir] : undefined;
+  // "model, on time": the advice is the model's plan re-timed per section; the model as trained is shown beside it
+  const M = S.model;
+  const refName = M ? T.rtOnTime : T.rtModel;
   const replay = S.replay && !!plan?.driver;
   const nStops = res.legs.length;
   const punct = (d: number, n: number) => `${d > 0 ? `+${mmss(d)}` : T.onTime} · ${T.rtLateStops(n, nStops)}`;
@@ -85,15 +88,18 @@ export default function ReportPage() {
         <section className="card">
           <h2 className="with-info">{T.realTrip}<InfoTip k="realTrip" /></h2>
           <div className="rt-nums">
-            <div className={S.refArrivalDelay > 0 ? "neg" : "pos"}><span>{T.rtModel}</span><b>{fmt(S.refEnergy, 1)}</b>
+            {M && <div className={M.arrivalDelay > 0 ? "neg" : "pos"}><span>{T.rtModel}</span><b>{fmt(M.energy, 1)}</b>
+              <small>{T.kwh}</small><small>{punct(M.arrivalDelay, M.lateStops)}</small></div>}
+            <div className={S.refArrivalDelay > 0 ? "neg" : "pos"}><span>{refName}</span><b>{fmt(S.refEnergy, 1)}</b>
               <small>{T.kwh}</small><small>{punct(S.refArrivalDelay, S.refLateStops)}</small></div>
             <div className={S.arrivalDelay > 0 ? "neg" : "pos"}><span>{T.rtDriver}</span><b>{fmt(S.energy, 1)}</b>
               <small>{T.kwh}</small><small>{punct(S.arrivalDelay, S.lateStops)}</small></div>
           </div>
-          <div className="legend"><span className="k mdl">{T.rtModelLine}</span><span className="k drv">{T.rtDriverLine}</span></div>
-          <RouteCompareChart model={plan.v} driver={plan.driver.v} length={res.trackLength}
+          <div className="legend"><span className="k mdl">{M ? T.rtOnTimeLine : T.rtModelLine}</span><span className="k drv">{T.rtDriverLine}</span></div>
+          <RouteCompareChart model={res.onTime?.v ?? plan.v} driver={plan.driver.v} length={res.trackLength}
             stops={res.schedule.map((s) => ({ s: s.s, name: s.name }))} />
           <p className="chart-note">{T.rtNote}</p>
+          {M && <p className="chart-note">{T.rtOnTimeNote(`${S.refEnergy - M.energy >= 0 ? "+" : "−"}${fmt(Math.abs(S.refEnergy - M.energy), 1)}`)}</p>}
         </section>
       )}
 
@@ -128,7 +134,7 @@ export default function ReportPage() {
                 </div>
                 <div className="leg-meta">
                   {clock(l.depActual, false)} → {clock(l.arrActual)} · {l.arrDelay > (replay ? 0 : 15) ? T.sLate(l.arrDelay) : l.arrDelay < -15 ? T.sEarly(-l.arrDelay) : T.onTime}
-                  {replay && <> · {T.rtModel}: {status(l.refArrDelay)}</>}
+                  {replay && <> · {refName}: {status(l.refArrDelay)}</>}
                   {!l.feasible && !replay && <span className="warn"> · {T.infeasible(mmss(l.schedRun), mmss(l.minRun))}</span>}
                 </div>
               </li>

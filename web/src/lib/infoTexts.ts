@@ -94,6 +94,7 @@ export const INFO_UZ: Record<InfoKey, Info> = {
       "Model — RL modelning o'z yurishi, xuddi shu simulyatorda.",
       "Ikkalasida ham faqat motor energiyasi bor. Bekatga jo'nash vaqtigacha yetib kelsa — o'z vaqtida, erta kelsa kutadi.",
       "Haqiqiy qatnovning yo'li 75,0 km: bekatlari biznikiga moslab joylashtirilgan.",
+      "Model, vaqtida — modelning tezligi har bir oraliqda jadval bergan vaqtga moslangan: erta keladigan joyda sekinroq, kechikadigan joyda tezroq.",
     ],
   },
   deviations: {
@@ -178,6 +179,7 @@ export const INFO_EN: Record<InfoKey, Info> = {
       "Model — the RL model's own run in the same simulator.",
       "Both hold motor energy only. A stop is on time if the train gets there by its departure time; early, it waits.",
       "The real trip's track is 75.0 km; its stations are aligned with ours.",
+      "Model, on time — the model's speed fitted on each section to the timetable's time: slower where it would be early, faster where it would be late.",
     ],
   },
   deviations: {
