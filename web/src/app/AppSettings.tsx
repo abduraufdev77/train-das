@@ -6,6 +6,8 @@ import { call } from "./native";
 import { useAT } from "./texts";
 import "./app.css";
 
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+
 export default function AppSettings() {
   const A = useAT();
   const L = useLive();
@@ -63,11 +65,12 @@ export default function AppSettings() {
             onBlur={(e) => L.set({ phoneFromFrontM: Math.max(0, Number(e.target.value.replace(",", ".")) || 0) })} />
         </label>
         <p className="hint">{A.phonePosHint}</p>
-        <div className="field-line">
+        {/* Android only: iOS has no per-app battery saving to turn off */}
+        {!IOS && <div className="field-line">
           <span className="lbl">{A.batteryLbl}</span>
           <span className={`punct ${batteryOk === false ? "late" : "ok"}`}>{batteryOk === false ? A.batteryOn : A.batteryOff}</span>
           {batteryOk === false && <button className="chip" onClick={() => call("battery.ask").catch(() => {})}>{A.batteryFix}</button>}
-        </div>
+        </div>}
       </section>
     </>
   );

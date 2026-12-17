@@ -76,3 +76,7 @@ yarn-error.log
 
 # the web app built into the app (gradle buildWebUi / npm run build:app in ../web)
 android/app/src/main/assets/web/
+
+# built apps handed out for testing, and the iPhone build
+release/
+ios/build-device/

@@ -45,4 +45,7 @@ export function saveSim(res: SimResult, stations: StationDef[]) {
   useSimReports.setState({ list: [item, ...list.filter((r) => r.key !== key)].slice(0, MAX) });
 }
 
-export const removeSim = (id: string) => useSimReports.setState((s) => ({ list: s.list.filter((r) => r.id !== id) }));
+export const removeSim = (id: string) => {
+  resultCache.delete(id);
+  useSimReports.setState((s) => ({ list: s.list.filter((r) => r.id !== id) }));
+};

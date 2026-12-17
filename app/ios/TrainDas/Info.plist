@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>TrainDas</string>
+	<string>Train DAS</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -26,17 +26,28 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
-	  <!-- Do not change NSAllowsArbitraryLoads to true, or you will risk app rejection! -->
 		<key>NSAllowsArbitraryLoads</key>
-		<false/>
+		<true/>
+		<key>NSAllowsArbitraryLoadsInWebContent</key>
+		<true/>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Train DAS sends the trip to the server on your network and gets the advice back.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Train DAS keeps recording the train position while the screen is off during a trip.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string></string>
+	<string>Train DAS records the train position during a trip and shows the driver advice for it.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Train DAS records acceleration and air pressure during a trip to place the train more exactly.</string>
 	<key>RCTNewArchEnabled</key>
+	<true/>
+	<key>RCTUseAssetCatalog</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
@@ -55,7 +66,11 @@
 			</array>
 		</dict>
 	</dict>
-  <key>RCTUseAssetCatalog</key>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
+	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>

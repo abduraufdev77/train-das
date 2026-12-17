@@ -1,19 +1,20 @@
 /**
  * Train DAS phone app. The screens are the web app itself (../web, built with `npm run build:app` into
- * android/app/src/main/assets/web/index.html): Live · Simulator · Reports · Settings, the same UI as
- * train-das.vercel.app. This shell opens it in a WebView and lends it what a page cannot do: the trip
+ * android/app/src/main/assets/web/index.html, copied into the iOS bundle by the "Bundle web UI" phase):
+ * Live · Simulator · Reports · Settings, the same UI as train-das.vercel.app. This shell opens it in a WebView and lends it what a page cannot do: the trip
  * recorder (a native foreground service), HTTP to the server, file downloads.
  *
  * Page -> app: postMessage {id, cmd, args}; app -> page: window.__native.reply(id, ok, data)
  * and window.__native.emit("status" | "state", data) (web/src/app/native.ts).
  */
 import React, { useCallback, useEffect, useRef } from 'react';
-import { BackHandler, StatusBar, StyleSheet } from 'react-native';
+import { BackHandler, NativeModules, Platform, StatusBar, StyleSheet } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { askPermissions, onState, onStatus, recorder, recorderAvailable, type TripConfig } from './src/native/trip';
 
-const PAGE = { uri: 'file:///android_asset/web/index.html' };
+const IOS_WEB: { webIndex?: string; webDir?: string } = Platform.OS === 'ios' ? NativeModules.TripRecorder ?? {} : {};
+const PAGE = { uri: Platform.OS === 'ios' ? IOS_WEB.webIndex ?? '' : 'file:///android_asset/web/index.html' };
 
 /** JSON as a JS expression (U+2028/2029 are fine in JSON but not in older JS parsers). */
 const LS = new RegExp(String.fromCharCode(0x2028), 'g');
@@ -123,6 +124,10 @@ export default function App() {
           domStorageEnabled
           javaScriptEnabled
           mixedContentMode="always"
+          allowingReadAccessToURL={IOS_WEB.webDir}
+          allowsBackForwardNavigationGestures
+          bounces={false}
+          contentInsetAdjustmentBehavior="never"
           setSupportMultipleWindows={false}
           overScrollMode="never"
           textZoom={100}

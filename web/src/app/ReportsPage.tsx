@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import ReportPage from "../pages/ReportPage";
+import Sheet from "../components/Sheet";
 import { simRequest, useApp } from "../store";
 import { clock, fmt } from "../lib/format";
 import { useT } from "../lib/i18n";
@@ -10,12 +11,13 @@ import type { SimResult } from "../engine/types";
 import { api } from "./api";
 import { useLive } from "./live";
 import LiveReport from "./LiveReport";
-import { resultCache, useSimReports, type SimReport } from "./simReports";
+import { removeSim, resultCache, useSimReports, type SimReport } from "./simReports";
 import { useAT } from "./texts";
 import type { TripSummary } from "./types";
 import "./app.css";
 
 type Filter = "all" | "live" | "sim";
+type Target = { kind: "live" | "sim"; id: string; open?: boolean };
 type Item = { kind: "live"; at: number; t: TripSummary } | { kind: "sim"; at: number; r: SimReport };
 
 /** "2026-12-20T07-41-up-x3f9" -> its start time (ms), when the summary has none */
@@ -33,9 +35,62 @@ const day = (ms: number) => { const d = new Date(ms); return `${two(d.getDate())
 
 export default function ReportsPage() {
   const { kind, id } = useParams();
-  if (kind === "live" && id) return <LiveReport trip={id} back={<BackLink />} />;
+  if (kind === "live" && id) return <LiveReport trip={id} back={<ReportTop target={{ kind: "live", id }} />} />;
   if (kind === "sim" && id) return <SimReportView id={id} />;
   return <ReportList />;
+}
+
+/** Back to the list, and the report's own delete button. */
+function ReportTop({ target }: { target: Target }) {
+  const A = useAT();
+  const nav = useNavigate();
+  const [ask, setAsk] = useState(false);
+  return (
+    <div className="report-top">
+      <BackLink />
+      <button className="chip danger" onClick={() => setAsk(true)}>{A.del}</button>
+      <DeleteSheet target={ask ? target : null} onClose={() => setAsk(false)} onDone={() => nav("/hisobot", { replace: true })} />
+    </div>
+  );
+}
+
+/** Asks before deleting: a live trip goes from the server with all its files, a simulation from the phone. */
+function DeleteSheet({ target, onClose, onDone }: { target: Target | null; onClose: () => void; onDone: () => void }) {
+  const A = useAT();
+  const host = useLive((s) => s.host);
+  const mine = useLive((s) => s.tripId);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  /** the server said the trip is still open: offer to finish it first */
+  const [open, setOpen] = useState(false);
+  useEffect(() => { setErr(null); setBusy(false); setOpen(!!target?.open); }, [target]);
+  const here = target?.kind === "live" && target.id === mine;  // this phone is recording it
+  const yes = async () => {
+    if (!target) return;
+    if (target.kind === "sim") { removeSim(target.id); onClose(); onDone(); return; }
+    if (!host) { setErr(A.noHost); return; }
+    setBusy(true); setErr(null);
+    try {
+      if (open) await api.finish(host, target.id);
+      await api.remove(host, target.id);
+      onClose(); onDone();
+    } catch (e) {
+      const m = (e as Error).message;
+      if (/finish/i.test(m) && !open) setOpen(true);
+      else setErr(A.failed(m));
+      setBusy(false);
+    }
+  };
+  return (
+    <Sheet open={!!target} onClose={onClose} title={A.delTitle}
+      footer={<div className="sheet-actions">
+        <button className="btn-primary btn-danger" onClick={yes} disabled={busy || here}>{busy ? A.deleting : open ? A.delFinish : A.del}</button>
+        <button className="chip" onClick={onClose}>{A.no}</button>
+      </div>}>
+      <p className="report-text">{target?.kind === "sim" ? A.delAskSim : here ? A.finishHere : open ? A.delAskOpen : A.delAskLive}</p>
+      {err && <p className="hint bad">{err}</p>}
+    </Sheet>
+  );
 }
 
 function BackLink() {
@@ -52,11 +107,14 @@ function ReportList() {
   const T = useT();
   const nav = useNavigate();
   const host = useLive((s) => s.host);
+  const mine = useLive((s) => s.tripId);
   const sims = useSimReports((s) => s.list);
   const [filter, setFilter] = useState<Filter>("all");
   const [trips, setTrips] = useState<TripSummary[] | null>(null);
   const [offline, setOffline] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [del, setDel] = useState<Target | null>(null);
   const names = Object.fromEntries((useApp((s) => s.timetable)?.stations ?? []).map((s) => [s.id, s.name]));
 
   const load = useCallback(() => {
@@ -89,10 +147,11 @@ function ReportList() {
           ))}
         </div>
         <button className="chip" onClick={load} disabled={!host || loading}>{A.refresh}</button>
+        {items.length > 0 && <button className={`chip${editing ? " on" : ""}`} onClick={() => setEditing(!editing)}>{editing ? A.done : A.edit}</button>}
       </div>
       {filter !== "sim" && (!host ? <p className="hint">{A.noHost}</p> : offline ? <p className="hint bad">{A.liveOffline}</p> : null)}
       {items.length === 0 && !loading && <div className="card empty-card"><p className="hint">{A.emptyReports}</p></div>}
-      <ul className="report-list">
+      <ul className={`report-list${editing ? " editing" : ""}`}>
         {items.map((it) => {
           if (it.kind === "live") {
             const t = it.t, e = t.energy ?? null;
@@ -115,6 +174,7 @@ function ReportList() {
                   </span>
                   <svg className="ri-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                 </button>
+                {editing && t.trip !== mine && <TrashButton label={A.del} onClick={() => setDel({ kind: "live", id: t.trip, open: !t.finished })} />}
               </li>
             );
           }
@@ -133,11 +193,21 @@ function ReportList() {
                 </span>
                 <svg className="ri-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
               </button>
+              {editing && <TrashButton label={A.del} onClick={() => setDel({ kind: "sim", id: r.id })} />}
             </li>
           );
         })}
       </ul>
+      <DeleteSheet target={del} onClose={() => setDel(null)} onDone={() => { if (del?.kind === "live") setTrips((l) => l?.filter((x) => x.trip !== del.id) ?? l); }} />
     </div>
+  );
+}
+
+function TrashButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button className="ri-del" onClick={onClick} aria-label={label}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>
+    </button>
   );
 }
 
@@ -153,6 +223,7 @@ function SimReportView({ id }: { id: string }) {
     runSimulation(simRequest(data, r.req)).then((x) => { resultCache.set(id, x); setRes(x); }).catch((e) => setErr((e as Error).message));
   }, [res, r, data, id]);
   if (!r) return <div className="page"><BackLink /><p className="hint">{A.notFound}</p></div>;
-  if (!res) return <div className="page"><BackLink /><p className="hint">{err ? A.failed(err) : A.calcReport}</p></div>;
-  return <ReportPage res={res} top={<BackLink />} />;
+  const top = <ReportTop target={{ kind: "sim", id }} />;
+  if (!res) return <div className="page">{top}<p className="hint">{err ? A.failed(err) : A.calcReport}</p></div>;
+  return <ReportPage res={res} top={top} />;
 }

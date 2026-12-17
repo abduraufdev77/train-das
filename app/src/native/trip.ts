@@ -1,6 +1,8 @@
 /**
- * The trip recorder lives in a native Android foreground service (Kotlin,
- * android/app/src/main/java/uz/traindas/app/live). This file is its JS face.
+ * The trip recorder is native: an Android foreground service (Kotlin,
+ * android/app/src/main/java/uz/traindas/app/live) and, on iOS, a background-location
+ * engine (Swift, ios/TrainDas/Live). Both are NativeModules.TripRecorder; this file is
+ * their JS face.
  */
 import { NativeEventEmitter, NativeModules, PermissionsAndroid, Platform } from 'react-native';
 
@@ -109,7 +111,7 @@ const Native = NativeModules.TripRecorder as
     }
   | undefined;
 
-export const recorderAvailable = Platform.OS === 'android' && !!Native;
+export const recorderAvailable = !!Native;
 const emitter = Native ? new NativeEventEmitter(NativeModules.TripRecorder) : null;
 
 export function onStatus(fn: (s: RecorderStatus) => void) {
@@ -122,7 +124,7 @@ export function onState(fn: (s: TripState | { type: 'finished'; summary?: unknow
   return () => sub?.remove();
 }
 
-/** Location and notifications; returns what is still missing. */
+/** Location and notifications; returns what is still missing (iOS asks in the native start). */
 export async function askPermissions(): Promise<string[]> {
   if (Platform.OS !== 'android') return [];
   const P = PermissionsAndroid.PERMISSIONS;
@@ -147,9 +149,9 @@ export const recorder = {
   },
   batteryOk: () => (Native ? Native.batteryOptimizationIgnored() : Promise.resolve(true)),
   askBattery: () => Native?.requestIgnoreBatteryOptimization(),
-  /** Fetch a trip file from the laptop into Download/TrainDAS; returns where it went. */
+  /** Fetch a trip file from the server into Download/TrainDAS (iOS: Files › Train DAS); returns where it went. */
   download: (url: string, name: string) =>
-    Native ? Native.download(url, name) : Promise.reject(new Error('Android only')),
+    Native ? Native.download(url, name) : Promise.reject(new Error('no recorder')),
 };
 
 /** A trip id that sorts by time: 2026-12-20T07-41-up-x3f9 */

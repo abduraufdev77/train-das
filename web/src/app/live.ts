@@ -131,7 +131,13 @@ export async function finishTrip() {
   const s = useLive.getState();
   if (s.source !== "watch") return call("trip.finish");
   if (!s.tripId) return;
-  await api.finish(s.host, s.tripId);
+  try {
+    await api.finish(s.host, s.tripId);
+  } catch (e) {
+    // the server no longer has it (deleted, or its data folder was cleared): let it go here too
+    if ((e as { status?: number }).status === 404) return stopTrip();
+    throw e;
+  }
   finished(s.tripId);
 }
 
