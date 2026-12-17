@@ -35,12 +35,17 @@ HOLD_STEP_KMH = 3.0
 STOP_BRAKE_MPS2 = 0.5  # ER9E planning brake rate (rolling_stock.json brake_service_planning_mps2)
 STOP_TICK_S = 5.0  # one advice period of reaction time before braking
 MAX_TICK_GAP_S = 30
+# a sample that reached the server this much later than usual came after a gap in the link:
+# its advice was never on the driver's screen (the phone shows it as paused after 3 s)
+LATE_S = 3.0
 
 ROW_COLUMNS = [
     "t_utc", "trip_s", "policy_s", "chainage_m", "bin", "speed_kmh", "accel_mps2", "limit_kmh",
     "lat", "lon", "quality", "n_fixes", "standing", "station", "direction", "run",
     "advice_kmh", "advice_mode", "shown_kmh", "shown_mode", "real_kwh", "regen_kwh", "rl_kwh",
     "baro_hpa", "baro_alt_m",
+    # seconds this sample reached the server later than usual (resent after a gap in the link)
+    "late_s",
     # the model's two simulators, as the web Live page's feed (live_feed.csv)
     "distance_m", "gps_offset_m", "rl_output", "rl_command", "rl_pos_m", "rl_speed_kmh",
     "driver_ratio", "driver_command", "driver_pos_m", "driver_speed_kmh",
@@ -170,6 +175,9 @@ class LiveTrip:
         self.sys_stop: str | None = None  # the stop the system is bringing the train to
         self.sys_v: float | None = None  # speed (m/s) when its approach began; None = the model advises
         self.sys_left: str | None = None  # the stop the train last stood at (never approached again)
+        self._rx: float | None = None  # when the message being processed reached the server
+        self._lag_min: float | None = None
+        self._late_s: float | None = None
         self.energy = {"real_kwh": None, "regen_kwh": None, "rl_kwh": None}
         self.bins: BinAccumulator | None = None
         self._pre_bins: list[Sample] = []
@@ -213,6 +221,7 @@ class LiveTrip:
                     except json.JSONDecodeError:
                         continue  # a line cut by a crash
                     m = msg.get("msg", msg)
+                    self._rx = msg.get("rx") if isinstance(msg.get("rx"), (int, float)) else None
                     if self.finished:
                         # a log from before packets after finish were refused: count, don't use
                         if m.get("type") == "sensors" and isinstance(m.get("seq"), int):
@@ -251,7 +260,8 @@ class LiveTrip:
                 return out
             if self.finished and kind != "finish":
                 return [self._ack()]
-            self._raw.write(json.dumps({"rx": round(time.time(), 3), "msg": msg}, separators=(",", ":")) + "\n")
+            self._rx = round(time.time(), 3)
+            self._raw.write(json.dumps({"rx": self._rx, "msg": msg}, separators=(",", ":")) + "\n")
             if time.monotonic() - self._last_sync > 1.0:
                 self._raw.flush()
                 os.fsync(self._raw.fileno())
@@ -298,7 +308,19 @@ class LiveTrip:
             return self.finish()
         return []
 
+    def _lateness(self, msg: dict) -> None:
+        """How much later than usual this sample arrived. The usual delay is the smallest
+        seen (it also holds the phone's clock offset, so the clocks need not agree)."""
+        t = msg.get("t_utc_ms")
+        if self._rx is None or not isinstance(t, (int, float)):
+            self._late_s = None
+            return
+        lag = self._rx - t / 1000.0
+        self._lag_min = lag if self._lag_min is None else min(self._lag_min, lag)
+        self._late_s = lag - self._lag_min
+
     def _sensors(self, msg: dict) -> list[dict]:
+        self._lateness(msg)
         seq = msg["seq"]
         self.pending.add(seq)
         while self.acked + 1 in self.pending:
@@ -644,6 +666,9 @@ class LiveTrip:
             out["delay_s"] = max(0, round(t - dep - 59)) if out["status"] == "late" else 0
         return out
 
+    def _shown(self) -> bool:
+        return self.mode != "record" and (self._late_s is None or self._late_s <= LATE_S)
+
     def _write_row(self, t, trip_s, ch, speed, accel, standing, station, state, baro_alt):
         self._open_outputs()
         adv = state.get("advice") or {}
@@ -655,7 +680,11 @@ class LiveTrip:
             "n_fixes": self.n_fix_tick, "standing": int(standing), "station": station.id if station else "",
             "direction": self.locator.direction or "", "run": self.run.id if self.run else "",
             "advice_kmh": adv.get("raw_kmh"), "advice_mode": adv.get("raw_mode"),
-            "shown_kmh": adv.get("target_kmh"), "shown_mode": adv.get("mode"),
+            # what was on the driver's screen: nothing in a record-only trip or for a sample
+            # that came late (the phone showed the advice as paused)
+            **({"shown_kmh": None, "shown_mode": None} if not self._shown()
+               else {"shown_kmh": adv.get("target_kmh"), "shown_mode": adv.get("mode")}),
+            "late_s": None if self._late_s is None else round(self._late_s, 1),
             "real_kwh": self.energy["real_kwh"], "regen_kwh": self.energy["regen_kwh"],
             "rl_kwh": self.energy["rl_kwh"], "baro_hpa": self.baro_hpa,
             "baro_alt_m": None if baro_alt is None else round(baro_alt, 2),

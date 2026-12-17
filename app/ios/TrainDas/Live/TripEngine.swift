@@ -224,6 +224,7 @@ final class SensorHub: NSObject, CLLocationManagerDelegate {
   private(set) var fixes: Int64 = 0
   private(set) var lastFixMono: Int64 = 0
   private(set) var lastAccuracyM: Double?
+  private(set) var lastSpeedMps: Double? // GNSS Doppler speed of the last fix (shown while offline)
 
   init(queue: DispatchQueue, onPacket: @escaping ([String: Any]) -> Void) {
     q = queue
@@ -291,6 +292,7 @@ final class SensorHub: NSObject, CLLocationManagerDelegate {
       self.fixes += 1
       self.lastFixMono = monoMs()
       self.lastAccuracyM = l.horizontalAccuracy >= 0 ? l.horizontalAccuracy : nil
+      self.lastSpeedMps = l.speed >= 0 ? l.speed : nil
     }
   }
 
@@ -721,6 +723,7 @@ final class TripEngine {
     ]
     o["fix_age_s"] = (h == nil || h!.lastFixMono == 0) ? NSNull() : Double(now - h!.lastFixMono) / 1000
     o["accuracy_m"] = h?.lastAccuracyM ?? NSNull()
+    o["gps_speed_kmh"] = h?.lastSpeedMps.map { ($0 * 36).rounded() / 10 } ?? NSNull()
     if let detail { o["link_detail"] = detail }
     emitStatus(o)
   }

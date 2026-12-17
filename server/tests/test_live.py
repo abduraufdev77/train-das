@@ -398,6 +398,39 @@ def test_the_system_brings_the_train_to_each_stop(tmp_path):
     assert any(r["stop_approach"] == "1" for r in data) and any(r["stop_approach"] == "0" for r in data)
 
 
+def test_advice_after_a_gap_in_the_link_counts_as_not_shown(tmp_path, monkeypatch):
+    """The phone keeps the samples while the link is down and resends them after: those
+    seconds' advice was never on the screen, so shown_kmh stays empty and late_s says why."""
+    import live.trip as trip_mod
+    vt = VirtualTrain(TRACK, "up", "SHB", end_station="NRH", seed=2)
+    fr = TRACK.station_by_id["FRZ"].chainage_m
+    clock = {"now": 0.0}
+    monkeypatch.setattr(trip_mod.time, "time", lambda: clock["now"])
+    trip = LiveTrip("gap", tmp_path / "gap", TRACK, TT)
+    held = []
+    for p in vt.packets():
+        c = vt.truth[-1][1] if vt.truth else 0.0
+        t = p["t_utc_ms"] / 1000
+        if fr - 700 < c < fr + 20:  # no link on the approach to Feruza
+            held.append(p)
+            continue
+        for q in held:  # back: what was kept goes first
+            clock["now"] = t + 0.05
+            trip.handle(q)
+        held = []
+        clock["now"] = t + 0.05
+        trip.handle(p)
+    trip.handle({"type": "finish"})
+    rows = [r for r in csv.DictReader(open(trip.dir / "rows_1s.csv")) if r["chainage_m"]]
+    gap = [r for r in rows if fr - 600 < float(r["chainage_m"]) < fr - 5]
+    assert gap and all(r["shown_kmh"] == "" and float(r["late_s"]) > 3 for r in gap)
+    assert any(r["advice_mode"] or r["late_s"] for r in gap)  # the server still worked them out
+    nrh = TRACK.station_by_id["NRH"].chainage_m
+    live = [r for r in rows if nrh - 300 < float(r["chainage_m"]) < nrh - 5]
+    assert any(r["shown_mode"] == "approach" for r in live)
+    assert all(float(r["late_s"]) < 1 for r in live)
+
+
 def test_dataset_50m_is_one_row_per_bin(tmp_path):
     vt = VirtualTrain(TRACK, "up", "SHB", end_station="NRH", seed=5)
     trip = run_trip(tmp_path, vt)

@@ -82,3 +82,6 @@
 .tab-dot { position: absolute; top: -1px; right: -9px; width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
 .ri-nums { align-items: baseline; }
 .saved { max-width: calc(100% - 32px); border-radius: 16px; text-align: center; overflow-wrap: anywhere; }
+
+/* no fresh state from the server: the position-based numbers are from before */
+.next-card.stale .nc-dist, .next-card.stale .timeline > div:not(:first-child) { opacity: .4; }

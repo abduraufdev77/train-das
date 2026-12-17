@@ -15,7 +15,7 @@ async function http<T>(url: string, opts: { method?: string; body?: unknown; tim
   try { j = JSON.parse(r.body); } catch { /* not JSON */ }
   if (r.status >= 400) {
     const d = (j as { detail?: unknown } | null)?.detail;
-    throw new Error(typeof d === "string" ? d : `${r.status}`);
+    throw Object.assign(new Error(typeof d === "string" ? d : `${r.status}`), { status: r.status });
   }
   return j as T;
 }

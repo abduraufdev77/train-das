@@ -68,12 +68,15 @@ const liveFeed: TrainFeed = (() => {
   };
 })();
 
+/** seconds without a fresh state before the advice is shown as paused */
+const STALE_S = 3;
+
 export default function LivePage() {
   const T = useT();
   const A = useAT();
   const { timetable, follow, resumeAt, setFollow } = useApp();
   const live = useLive();
-  const { state: s, source, status, host, tripId } = live;
+  const { state: s, source, status, host, tripId, stateAt } = live;
   const [setup, setSetup] = useState(false);
   const [info, setInfo] = useState(false);
   const [ask, setAsk] = useState<null | "finish" | "stop">(null);
@@ -93,17 +96,31 @@ export default function LivePage() {
   const active = !!source;
   const watch = source === "watch";
   const w = s?.where ?? null;
+  const link = status.link ?? "connecting";
+  const linkOk = link === "connected";
+  // the advice is only as fresh as the server's last state: with the link down, no state for
+  // a while (a socket can stay "open" to a server that stopped) or the phone still resending
+  // what it kept meanwhile, it is paused, not shown frozen. The phone's own clock stamps the
+  // samples, so their age needs no clock sync; the virtual train runs on its own clock.
+  const quiet = (performance.now() - stateAt) / 1000 > STALE_S;
+  const stale = active && !status.finishing && !!s
+    && (!linkOk || quiet || (!watch && Date.now() / 1000 - s.t > STALE_S));
+  // an open socket with nothing coming for a while is no link either
+  const linkView = linkOk && quiet ? "offline" : link;
   const run = timetable?.runs.find((r) => r.id === s?.run);
   const ns = s?.next_stop ?? null;
   const advice = s?.mode !== "record";
   const gpsLost = s?.health?.gps === "lost";
-  const v = w && !gpsLost ? Math.max(0, s?.speed_kmh ?? 0) : 0;
+  // while paused the gauge shows the phone's own GPS speed (no server needed)
+  const ownGps = !watch && status.gps_speed_kmh != null && (status.fix_age_s ?? 99) < 3 ? status.gps_speed_kmh : null;
+  const v = stale ? Math.max(0, ownGps ?? 0) : w && !gpsLost ? Math.max(0, s?.speed_kmh ?? 0) : 0;
   const limit = s?.limit_kmh ?? 40;
   const adv = s?.advice ?? null;
 
   // ---------------------------------------------------------------- the advice block (as the simulator's)
   let tone = "idle", sugTxt = "—", verb = A.pressStart, hint = "", sub = "";
   if (active && status.finishing) { tone = "stop"; verb = A.finishing; hint = A.finishingHint; }
+  else if (stale) { tone = "idle"; verb = A.noLink; hint = A.noLinkHint; }
   else if (active && !w) { tone = "idle"; verb = A.finding; hint = A.findingHint; }
   else if (active && w) {
     const atSt = w.at_station && v < 1 ? w.at_station : null;
@@ -148,8 +165,6 @@ export default function LivePage() {
     : startId ? `${names[startId] ?? startId} → ${endId ? names[endId] ?? endId : "…"}` : A.finding;
   const subTxt = !active ? A.setupTrip
     : [watch ? A.virtualTrain : A.recording, s?.trip_s != null ? dur(s.trip_s) : null, advice ? A.withAdvice : A.recordOnly].filter(Boolean).join(" · ");
-  const link = status.link ?? (watch ? "connecting" : "connecting");
-  const linkOk = link === "connected";
   const gps = s?.health?.gps ?? "finding";
   const pendingS = Math.round((status.pending ?? 0) / 10); // 10 packets a second
 
@@ -187,14 +202,14 @@ export default function LivePage() {
             </div>
           </div>
           <div className="instruments" data-hud>
-            <SpeedGauge v={v} sug={active && advice && adv && !w?.at_station ? adv.target_kmh : null} limit={limit} />
+            <SpeedGauge v={v} sug={active && advice && adv && !stale && !w?.at_station ? adv.target_kmh : null} limit={limit} />
             <div className="limit-sign" aria-label={T.limitAria(limit)}><b>{limit}</b></div>
             <InfoTip k="limit" light />
           </div>
         </div>
 
         <div className="hud-trip">
-          <section className="panel next-card" data-hud aria-label={T.nextStop}>
+          <section className={`panel next-card${stale ? " stale" : ""}`} data-hud aria-label={T.nextStop}>
             <div className="nc-head">
               <span className="lbl with-info">{T.nextStop}<InfoTip k="nextStop" /></span>
               <span className="punct-wrap"><span className={`punct ${punct}`}>{punctTxt}</span><InfoTip k="punct" /></span>
@@ -259,7 +274,7 @@ export default function LivePage() {
                   aria-label={A.finish}>
                   <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
                 </button>
-                <span className={`link-pill ${linkOk ? "ok" : "bad"}`}><i />{A.link[link] ?? link}</span>
+                <span className={`link-pill ${linkView === "connected" ? "ok" : "bad"}`}><i />{A.link[linkView] ?? linkView}</span>
                 {!watch && <span className={`link-pill ${gps === "good" ? "ok" : gps === "fair" ? "warn" : "bad"}`}><i />GPS</span>}
                 <button className="chip ghost" onClick={() => setInfo(true)}>{T.details}</button>
               </>
@@ -278,7 +293,7 @@ export default function LivePage() {
           </div>
         ) : undefined}>
         <div className="metrics">
-          <div><span className="lbl">{A.linkLbl}</span><b className={`small ${linkOk ? "good" : "bad"}`}>{A.link[link] ?? link}</b><small>{status.link_detail ?? ""}</small></div>
+          <div><span className="lbl">{A.linkLbl}</span><b className={`small ${linkView === "connected" ? "good" : "bad"}`}>{A.link[linkView] ?? linkView}</b><small>{status.link_detail ?? ""}</small></div>
           <div><span className="lbl">{A.gpsLbl}</span><b className="small">{A.gps[gps] ?? gps}</b><small>{status.accuracy_m != null ? `±${Math.round(status.accuracy_m)} m` : ""}</small></div>
           <div><span className="lbl">{A.unsent}</span><b>{watch ? "—" : dur(pendingS)}</b><small>{!watch ? `${status.pending ?? 0}` : ""}</small></div>
         </div>

@@ -8,6 +8,8 @@ export interface RecorderStatus {
   link_detail?: string;
   seq?: number; acked?: number; pending?: number; fixes?: number;
   fix_age_s?: number | null; accuracy_m?: number | null; running_s?: number;
+  /** the phone's own GPS speed (last fix), shown while the server's state is old */
+  gps_speed_kmh?: number | null;
   finished?: boolean; finishing?: boolean;
 }
 

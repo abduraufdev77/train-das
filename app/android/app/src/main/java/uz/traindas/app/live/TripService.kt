@@ -207,6 +207,7 @@ class TripService : Service(), Link.Listener {
       put("fixes", h?.fixes ?: 0)
       put("fix_age_s", if (h == null || h.lastFixElapsedMs == 0L) JSONObject.NULL else (now - h.lastFixElapsedMs) / 1000.0)
       put("accuracy_m", h?.lastAccuracyM?.toDouble() ?: JSONObject.NULL)
+      put("gps_speed_kmh", h?.lastSpeedMps?.let { Math.round(it * 36.0) / 10.0 } ?: JSONObject.NULL)
       put("running_s", if (c == null) 0 else (now - startedMs) / 1000)
       put("finished", finished)
       put("finishing", finishing && !finished)

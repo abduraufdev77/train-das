@@ -42,6 +42,9 @@ class SensorHub(
     private set
   var lastAccuracyM: Float? = null
     private set
+  /** GNSS Doppler speed of the last fix (shown while offline) */
+  var lastSpeedMps: Float? = null
+    private set
   private var running = false
 
   private val gnssCallback = object : GnssStatus.Callback() {
@@ -109,6 +112,7 @@ class SensorHub(
     fixes++
     lastFixElapsedMs = SystemClock.elapsedRealtime()
     lastAccuracyM = if (location.hasAccuracy()) location.accuracy else null
+    lastSpeedMps = if (location.hasSpeed()) location.speed else null
   }
 
   @Deprecated("Deprecated in Java")

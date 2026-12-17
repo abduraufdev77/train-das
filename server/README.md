@@ -238,6 +238,12 @@ The code is in `live/`; the line, timetable and model plan come from the web app
   platform replaces the model's number (`mode: "approach"`, `sys: true`) until the
   train stands; after departure the model advises again. The model still runs: its
   own number stays in `rows_1s.csv` (`advice_kmh`), the one shown in `shown_kmh`.
+- With the link down the phone keeps every sample and resends it after; the server
+  works those seconds out in order, so the files are complete. Their advice was never
+  on the screen (the phone shows it as paused after 3 s without a fresh state), so
+  `shown_kmh` stays empty for a sample that came more than 3 s later than usual;
+  `late_s` says by how much (measured from the smallest delay seen, so the phone's and
+  the laptop's clocks need not agree). A record-only trip has no `shown_kmh` at all.
 
 **Files** in `data/live/<trip>/` (`LIVE_DIR`), also at `GET /live/trip/<trip>/file/<name>`:
 

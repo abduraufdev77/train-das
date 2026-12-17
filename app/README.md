@@ -28,6 +28,10 @@ the phone's Wi-Fi hotspot.
     **Real trip** (the phone records, the server advises) or **Simulation** (the
     server drives a virtual train and the app shows its display). The display is fed
     by the service; closing the UI does not touch the recording.
+    With no fresh state from the server for 3 s (the hotspot dropped, the laptop
+    asleep) the advice shows as paused ("No link to the server"), the speed comes from
+    the phone's own GPS and the distance and times are dimmed; the recording goes on
+    and is resent when the link is back.
   - **Simulator**: the web simulator, offline, on the phone. Each run that is played
     is kept as a report.
   - **Reports**: every live trip on the server and every simulator run. A live
@@ -66,22 +70,57 @@ rest works offline.
 Checks: `npx tsc --noEmit`, `npx eslint App.tsx src`, `npx jest`; for the page, the
 checks in `../web`.
 
+For a phone to test on, build the release APK (signed with the debug key, so it
+installs anywhere but is not for Google Play):
+
+```bash
+cd android && JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home" ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+```
+
+The APK is `android/app/build/outputs/apk/release/app-release.apk`; copy it to the
+phone and open it.
+
 ### iOS
 
-Needs Xcode and CocoaPods.
+An iPhone app cannot be handed out as a file like the APK: each person builds it on
+their own Mac, with their own Apple ID, and installs it on their own iPhone over a
+cable. A free Apple ID is enough; the app then runs for 7 days, after which building
+and installing again renews it (trips and settings stay on the phone).
 
-```bash
-cd ios && pod install
-```
+Needs a Mac with Xcode 16 or newer, Node 20+ and CocoaPods (`brew install cocoapods`).
 
-```bash
-open ios/TrainDas.xcworkspace
-```
+1. Get the code and the packages (from the repository root):
+
+   ```bash
+   npm --prefix web install && npm --prefix app install
+   ```
+
+   ```bash
+   cd app/ios && pod install
+   ```
+
+2. Open the workspace (not the `.xcodeproj`):
+
+   ```bash
+   open app/ios/TrainDas.xcworkspace
+   ```
+
+3. In Xcode, sign in with your Apple ID (Xcode › Settings › Accounts). Select the
+   TrainDas target › **Signing & Capabilities**: set **Team** to your own team, and
+   change **Bundle Identifier** to something of your own (e.g.
+   `uz.traindas.app.yourname`): `uz.traindas.app` already belongs to another team.
+4. Product › Scheme › Edit Scheme › Run › Build Configuration: **Release** (Debug
+   loads the app's code from a Metro server on the Mac).
+5. Connect the iPhone with a cable, unlock it and tap **Trust**. Turn on
+   Settings › Privacy & Security › **Developer Mode** (the phone restarts).
+6. Pick the iPhone at the top of Xcode and press **Run** (▶).
+7. The first time, on the iPhone: Settings › General › VPN & Device Management ›
+   your Apple ID › **Trust**. Then open Train DAS, allow location **Always**, and set
+   the server address in Settings (below).
 
 The "Bundle web UI" build phase runs `npm run build:app` in `../web` and copies the
-page into the app (`SKIP_WEB_BUILD=1` uses the last build). For an iPhone, pick your
-team under Signing & Capabilities and build the Release configuration (Debug loads
-the JS from Metro). The simulator reaches the server at `localhost:8000`.
+page into the app (`SKIP_WEB_BUILD=1` uses the last build). The simulator reaches the
+server at `localhost:8000`.
 
 ## On the train
 
