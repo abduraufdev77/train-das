@@ -45,7 +45,11 @@ export interface TripState {
     id: string; name: string; dist_m: number; dep: string | null; time_to_dep_s: number | null;
     status: "on_time" | "late" | null; delay_s: number;
   };
-  advice: null | { target_kmh: number; mode: "power" | "coast" | "brake"; held_s: number; ok: boolean };
+  advice: null | {
+    target_kmh: number; mode: "power" | "coast" | "brake" | "approach"; held_s: number; ok: boolean;
+    /** the system's braking curve to the next stop (the model knows no stations) */
+    sys?: boolean; stop?: string | null;
+  };
   energy: { real_kwh: number | null; regen_kwh: number | null; rl_kwh: number | null };
   stops: StopInfo[];
   health: { gps: string; model: string; model_error: string | null; fixes_used: number; fixes_rejected: number; acked_seq: number };

@@ -124,7 +124,8 @@ export default function LivePage() {
       // in a coasting stretch rolling faster with the motors off is fine: only speeding up above it is marked
       const motorsOn = (s?.accel_mps2 ?? 0) > 0.05;
       tone = coast ? (d > 3 && motorsOn ? "fast" : d < -6 ? "slow" : "ok") : d > 3 ? "fast" : d < -3 ? "slow" : "ok";
-      if (coast) hint = T.coastSection;
+      if (adv.sys) hint = T.sysStop;
+      else if (coast) hint = T.coastSection;
     } else { tone = "idle"; verb = A.waitingAdvice; }
   }
 

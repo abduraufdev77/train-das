@@ -232,6 +232,12 @@ The code is in `live/`; the line, timetable and model plan come from the web app
   origin, scaled so the run's scheduled time equals the trained deadline.
 - The driver sees a new number at most every 5 s and only on a change of 3 km/h or
   more; a mode change or a lower limit ahead shows at once.
+- The model knows no stations, so the approach to each stop is the system's, as in
+  the web simulator: once braking at 0.5 m/s² must begin (braking distance + 5 s +
+  50 m reach the platform of the next stop of the run), a braking curve to the
+  platform replaces the model's number (`mode: "approach"`, `sys: true`) until the
+  train stands; after departure the model advises again. The model still runs: its
+  own number stays in `rows_1s.csv` (`advice_kmh`), the one shown in `shown_kmh`.
 
 **Files** in `data/live/<trip>/` (`LIVE_DIR`), also at `GET /live/trip/<trip>/file/<name>`:
 
@@ -242,6 +248,7 @@ The code is in `live/`; the line, timetable and model plan come from the web app
 | `bins_50m.csv` | one row per 50 m bin (chainage from Toshkent-Janubiy): time in/out, speeds, energy, stops, GPS fixes, barometric height change |
 | `result_50m.csv` | the bins in the `result_50m` columns, `ref_*` from the model plan |
 | `live_feed.csv` | one row per second in the columns of the web Live page's download: `time_s, lon, lat, gps_offset_m, distance_m, speed_kmh, limit_kmh, rl_*, driver_*` |
+| `dataset_50m.csv` | the trip's one combined file ("Download all data" in the app), a row per 50 m in travel order: where and when, the line (limit, gradient, curve, height), the real train from GPS and phone sensors (speeds, acceleration, GPS quality, stops), its NeTrainSim energy, the model's live advice, the model's own NeTrainSim train on the same 50 m (`rl_*`), `excess_kwh` (real minus model, motor energy) and the plan made before (`plan_*`). Written when the trip finishes; built on first download for older trips |
 | `stops.json`, `summary.json` | stops with arrival vs scheduled departure; totals |
 
 **Other endpoints.**
@@ -249,6 +256,8 @@ The code is in `live/`; the line, timetable and model plan come from the web app
 - `POST /live/trip/<trip>/finish` closes a trip now. A virtual train or replay that is
   still playing stops first; a trip left open by a server restart is rebuilt from its
   folder and closed.
+- `DELETE /live/trip/<trip>` deletes a finished trip: its folder with every file. A trip
+  still recording, or a virtual train still playing, answers 409 (finish it first).
 - `GET /live/trip/<trip>/report`: summary, stops with names, up to 500 points along
   the trip (`km`, speed, limit, advice, energy of the train and of the model) and the
   path, for the phone's trip report.

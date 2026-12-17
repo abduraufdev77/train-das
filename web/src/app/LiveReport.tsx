@@ -5,10 +5,13 @@ import { path, useWidth } from "../lib/chartUtil";
 import { fmt } from "../lib/format";
 import { useT } from "../lib/i18n";
 import { api } from "./api";
+import Sheet from "../components/Sheet";
 import { useLive } from "./live";
 import { call } from "./native";
 import { useAT } from "./texts";
 import type { TripReport } from "./types";
+
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
 
 const dur = (sec: number) => {
   const s = Math.max(0, Math.round(sec)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = String(s % 60).padStart(2, "0");
@@ -31,6 +34,9 @@ function lines(xs: number[], ys: (number | null)[], X: (x: number) => number, Y:
   return out.map(path).join(" ");
 }
 
+/** the trip's one combined file (server/live/trip.py write_dataset) */
+const DATASET = "dataset_50m.csv";
+
 export default function LiveReport({ trip, back }: { trip: string; back: ReactNode }) {
   const T = useT();
   const A = useAT();
@@ -38,11 +44,28 @@ export default function LiveReport({ trip, back }: { trip: string; back: ReactNo
   const [rep, setRep] = useState<TripReport | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const mine = useLive((s) => s.tripId);
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [reload, setReload] = useState(0);
   useEffect(() => {
     if (!host) return;
     setErr(null);
     api.report(host, trip).then(setRep).catch((e) => setErr((e as Error).message));
-  }, [host, trip]);
+  }, [host, trip, reload]);
+  /** a trip left open (the phone or the server stopped) is closed here, from what was recorded */
+  const finishOld = async () => {
+    setBusy(true);
+    try {
+      await api.finish(host, trip);
+      setAsk(false);
+      setReload((n) => n + 1);
+    } catch (e) {
+      setToast(A.failed((e as Error).message));
+      window.setTimeout(() => setToast(null), 4000);
+    }
+    setBusy(false);
+  };
 
   if (!rep) {
     const msg = !host ? A.noHost : err ? `${A.reportFail}: ${err}` : T.loading;
@@ -85,7 +108,17 @@ export default function LiveReport({ trip, back }: { trip: string; back: ReactNo
           {S.mode ? ` · ${S.mode === "record" ? A.adviceOff : A.adviceOn}` : ""}
           {S.finished_by ? ` · ${A.finishedBy[S.finished_by] ?? S.finished_by}` : !S.finished ? ` · ${A.running}` : ""}
         </p>
+        {!S.finished && (trip === mine
+          ? <p className="hint">{A.finishHere}</p>
+          : <button className="chip finish-old" onClick={() => setAsk(true)}>{A.finishOld}</button>)}
       </header>
+      <Sheet open={ask} onClose={() => setAsk(false)} title={A.finishOld}
+        footer={<div className="sheet-actions">
+          <button className="btn-primary" onClick={finishOld} disabled={busy}>{A.yes}</button>
+          <button className="chip" onClick={() => setAsk(false)}>{A.no}</button>
+        </div>}>
+        <p className="report-text">{A.finishOldAsk}</p>
+      </Sheet>
 
       <section className="kpis">
         <div className="kpi"><span className="with-info">{T.kpiUsed}<InfoTip k="kpiUsed" /></span><b>{real !== null ? fmt(real, 1) : "—"}</b>
@@ -135,9 +168,14 @@ export default function LiveReport({ trip, back }: { trip: string; back: ReactNo
 
       <section className="card">
         <h2>{A.filesTitle}</h2>
-        <p className="hint">{A.filesHint}</p>
+        <p className="hint">{IOS ? A.filesHintIos : A.filesHint}</p>
+        <button className="btn-primary wide data-all" onClick={() => download(DATASET)} disabled={!S.finished}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>{A.dataAll}
+        </button>
+        <p className="hint data-all-sub">{S.finished ? A.dataAllSub : A.dataAfterFinish}</p>
+        <span className="lbl files-lbl">{A.filesSeparate}</span>
         <div className="files">
-          {rep.files.map((f) => (
+          {rep.files.filter((f) => f !== DATASET).map((f) => (
             <button key={f} className="file-chip" onClick={() => download(f)}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>{f}
             </button>

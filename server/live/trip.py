@@ -31,6 +31,9 @@ STANDING_MPS = 0.5
 DEPART_MPS = 0.5
 HOLD_S = 5.0
 HOLD_STEP_KMH = 3.0
+# the system's approach to a stop (the RL model knows no stations), as the web simulator (engine/sim.ts)
+STOP_BRAKE_MPS2 = 0.5  # ER9E planning brake rate (rolling_stock.json brake_service_planning_mps2)
+STOP_TICK_S = 5.0  # one advice period of reaction time before braking
 MAX_TICK_GAP_S = 30
 
 ROW_COLUMNS = [
@@ -164,6 +167,9 @@ class LiveTrip:
         self.advisor_error: str | None = None
         self.advice: dict = {}
         self.hold = AdviceHold()
+        self.sys_stop: str | None = None  # the stop the system is bringing the train to
+        self.sys_v: float | None = None  # speed (m/s) when its approach began; None = the model advises
+        self.sys_left: str | None = None  # the stop the train last stood at (never approached again)
         self.energy = {"real_kwh": None, "regen_kwh": None, "rl_kwh": None}
         self.bins: BinAccumulator | None = None
         self._pre_bins: list[Sample] = []
@@ -542,17 +548,68 @@ class LiveTrip:
         state["limit_kmh"] = limit
         state["trip_s"] = None if self.depart_t is None else round(t - self.depart_t)
         state["next_stop"] = self._next_stop(t, ch, speed, station)
-        if self.advice.get("target_kmh") is not None:
-            target = float(self.advice["target_kmh"])
-            mode = "coast" if self.advice.get("coast") else "power"
+        sys_kmh = self._stop_control(ch, speed, limit, station)
+        if self.advice.get("target_kmh") is not None or sys_kmh is not None:
+            model = self.advice.get("target_kmh")
+            if sys_kmh is not None:
+                # approaching a stop: the system's braking curve, shown at once as it falls
+                target, mode, ahead = sys_kmh, "approach", 0.0
+            else:
+                target = float(model)
+                mode = "coast" if self.advice.get("coast") else "power"
+                ahead = self._limit_ahead(ch, 1000.0)
             if speed * 3.6 > limit + 2:
                 mode = "brake"
-            ahead = self._limit_ahead(ch, 1000.0)
             kmh, shown_mode, held = self.hold.update(t, round(target), mode, ahead)
             state["advice"] = {"target_kmh": kmh, "mode": shown_mode, "held_s": round(held),
-                               "raw_kmh": round(target, 1), "raw_mode": mode, "ok": True}
+                               "raw_kmh": None if model is None else round(float(model), 1),
+                               "raw_mode": ("coast" if self.advice.get("coast") else "power") if model is not None else None,
+                               "sys": sys_kmh is not None, "stop": self.sys_stop if sys_kmh is not None else None,
+                               "ok": True}
         state["stops"] = [s.as_dict() for s in self.stops]
         return state
+
+    def _stop_ahead(self, ch: float):
+        """The next station the train stops at (the run's stops, else every station), by
+        position: up to 30 m past a platform still counts (it may stop a little long), and
+        the stop it last stood at is never the next one."""
+        sign = self.locator.sign
+        order = self.track.stations if sign > 0 else self.track.stations[::-1]
+        for st in order:
+            if (st.chainage_m - ch) * sign < -30.0 or st.id == self.sys_left:
+                continue
+            if self.run is not None and st.id not in self.run.times:
+                continue
+            return st
+        return None
+
+    def _stop_control(self, ch: float, speed: float, limit: float, station) -> float | None:
+        """The approach to the next stop is the system's job, not the model's (it knows no
+        stations, and stops and dwell times change). Once braking at the planning rate has
+        to begin (braking distance + one advice period + 50 m reach the platform), a braking
+        curve to the platform replaces the model's number until the train stands; after
+        departure the model advises again. Same rule as the web simulator. km/h or None."""
+        if station is not None:
+            self.sys_left = station.id  # standing at a stop: the next leg starts fresh
+        if station is not None or not self.locator.direction_sure:
+            self.sys_stop, self.sys_v = None, None
+            return None
+        st = self._stop_ahead(ch)
+        if st is None:
+            return None
+        if st.id != self.sys_stop:
+            self.sys_stop, self.sys_v = st.id, None
+        dist = (st.chainage_m - ch) * self.locator.sign
+        if dist < -30.0:  # ran past it
+            return None
+        dist = max(0.0, dist)
+        b, v = STOP_BRAKE_MPS2, speed
+        if self.sys_v is None and dist <= v * v / (2 * b) + v * STOP_TICK_S + 50.0:
+            self.sys_v = max(v, 5 / 3.6)
+        if self.sys_v is None:
+            return None
+        v_curve = math.sqrt(2 * b * max(0.0, dist - v * 2.0))
+        return min(self.sys_v, v_curve, max(0.0, (limit - 2) / 3.6)) * 3.6
 
     def _limit_ahead(self, ch: float, dist: float) -> float:
         sign = self.locator.sign
@@ -566,6 +623,10 @@ class LiveTrip:
         sid = None
         if station is not None:
             sid = station.id  # standing at a stop: its departure is what matters
+        elif loc.direction_sure:
+            # by position, so the stop being approached stays "next" until the train stands there
+            st = self._stop_ahead(ch)
+            sid = st.id if st else None
         elif self.run is not None:
             sid = self.timetable.next_stop(self.run, prev.id if prev else None, order)
         elif nxt is not None:
@@ -637,6 +698,7 @@ class LiveTrip:
             if f:
                 f.flush()
         write_live_feed(self.dir)
+        write_dataset(self.dir, self.track)
         (self.dir / "summary.json").write_text(json.dumps(self.summary(), indent=1))
         return [{"type": "finished", "trip": self.id, "by": by, "summary": self.summary(),
                  "files": self.files()}]
@@ -751,6 +813,139 @@ def write_live_feed(trip_dir: Path) -> Path | None:
                 "rl_energy_kwh": r.get("rl_kwh", ""), "driver_ratio": r.get("driver_ratio", ""),
                 "driver_command": r.get("driver_command", ""), "driver_pos_m": r.get("driver_pos_m", ""),
                 "driver_speed_kmh": r.get("driver_speed_kmh", ""), "driver_energy_kwh": r.get("real_kwh", ""),
+            })
+    return out
+
+
+DATASET_COLUMNS = [
+    # where and when
+    "trip_id", "direction", "bin", "s_m", "km", "lat", "lon", "leg", "dist_to_next_stop_m",
+    "t_in_utc", "time_in_s", "time_out_s", "dt_s",
+    # the line
+    "limit_kmh", "gradient_permille", "curve_radius_m", "elevation_m",
+    # the real train: the phone's GPS, accelerometer and barometer through the along-track filter
+    "speed_in_kmh", "speed_out_kmh", "speed_mean_kmh", "speed_min_kmh", "speed_max_kmh", "accel_mean_mps2",
+    "gps_quality", "gps_fixes", "gps_offset_m", "baro_dh_m", "stopped", "stop_station", "stop_s", "partial",
+    # the real train's energy: NeTrainSim synced to it every second
+    "energy_kwh", "regen_kwh", "net_kwh", "energy_cum_kwh",
+    # the RL model, live: its advice to this train here; what the driver was shown (the system's
+    # braking curve replaces the model's number when approaching a stop)
+    "advised_kmh", "advice", "shown_kmh", "stop_approach",
+    # the RL model's own NeTrainSim train on the same 50 m (it drives its own way from the start)
+    "rl_time_in_s", "rl_dt_s", "rl_speed_mean_kmh", "rl_energy_kwh", "rl_energy_cum_kwh",
+    # real minus model, motor energy only
+    "excess_kwh",
+    # the model's plan made before (rl_plan.json) on the same 50 m
+    "plan_speed_kmh", "plan_time_s", "plan_energy_kwh",
+]
+
+
+def write_dataset(trip_dir: Path, track: Track) -> Path | None:
+    """The trip's one combined file, a row per 50 m in travel order: the real train
+    (GPS, phone sensors), its NeTrainSim energy, the RL model's advice and its own
+    train, and the plan. Built from bins_50m.csv, result_50m.csv and rows_1s.csv, so a
+    finished trip is needed."""
+    bins_p, res_p, rows_p = trip_dir / "bins_50m.csv", trip_dir / "result_50m.csv", trip_dir / "rows_1s.csv"
+    if not (bins_p.is_file() and res_p.is_file()):
+        return None
+    summary = json.loads((trip_dir / "summary.json").read_text()) if (trip_dir / "summary.json").is_file() else {}
+    t0 = summary.get("started_utc")
+    with open(bins_p, newline="") as f:
+        bins = sorted(csv.DictReader(f), key=lambda r: float(r["t_in_s"] or 0))
+    with open(res_p, newline="") as f:
+        res = {int(float(r["s_m"])): r for r in csv.DictReader(f)}
+    rows = []
+    if rows_p.is_file():
+        with open(rows_p, newline="") as f:
+            rows = [r for r in csv.DictReader(f) if r.get("chainage_m")]
+
+    # GPS distance from the track and the advice shown, per bin
+    off: dict[int, list[float]] = {}
+    shown: dict[int, list[float]] = {}
+    approach: set[int] = set()
+    for r in rows:
+        if not r.get("bin"):
+            continue
+        k = int(r["bin"])
+        if r.get("gps_offset_m"):
+            off.setdefault(k, []).append(float(r["gps_offset_m"]))
+        if r.get("shown_kmh"):
+            shown.setdefault(k, []).append(float(r["shown_kmh"]))
+        if r.get("shown_mode") == "approach":
+            approach.add(k)
+
+    # the model's train: its NeTrainSim position -> our chainage, through the pairs the
+    # real train gives (NeTrainSim distance and our chainage at the same second)
+    pairs = sorted({float(r["distance_m"]): float(r["chainage_m"]) for r in rows if r.get("distance_m")}.items())
+    rl: dict[int, dict] = {}
+    if len(pairs) >= 2:
+        dx = np.array([p[0] for p in pairs])
+        cx = np.array([p[1] for p in pairs])
+        slope = 1.0 if cx[-1] >= cx[0] else -1.0
+
+        def to_ch(d: float) -> float:
+            if d < dx[0]:
+                return float(cx[0] + slope * (d - dx[0]))
+            if d > dx[-1]:
+                return float(cx[-1] + slope * (d - dx[-1]))
+            return float(np.interp(d, dx, cx))
+
+        prev_b, prev_cum = None, None
+        for r in rows:
+            if not r.get("rl_pos_m") or not r.get("rl_kwh"):
+                continue
+            ch = min(max(to_ch(float(r["rl_pos_m"])), 0.0), track.length_m - 0.01)
+            b, t, cum = track.bin_of(ch), float(r["trip_s"]), float(r["rl_kwh"])
+            v = _num(r.get("rl_speed_kmh", ""))
+            e = rl.setdefault(b, {"t_in": t, "t_out": t, "v": [], "e": 0.0, "cum": cum})
+            e["t_out"] = t
+            if v is not None:
+                e["v"].append(v)
+            if prev_cum is not None:
+                e["e"] += max(0.0, cum - prev_cum) if prev_b is not None else 0.0
+            e["cum"] = cum
+            prev_b, prev_cum = b, cum
+
+    out = trip_dir / "dataset_50m.csv"
+    cum = 0.0
+    with open(out, "w", newline="") as g:
+        w = csv.DictWriter(g, DATASET_COLUMNS)
+        w.writeheader()
+        for b in bins:
+            k = int(b["bin"])
+            s_m = int(float(b["s_m"]))
+            x = res.get(s_m, {})
+            lat, lon = track.latlon_at(min(track.length_m, s_m + BIN_M / 2))
+            e = _num(b.get("energy_kwh", ""))
+            cum += e or 0.0
+            m = rl.get(k)
+            rl_e = round(m["e"], 3) if m else None
+            t_in = float(b["t_in_s"])
+            w.writerow({
+                "trip_id": b["trip"], "direction": b["direction"], "bin": k, "s_m": s_m, "km": round(s_m / 1000, 2),
+                "lat": round(lat, 7), "lon": round(lon, 7), "leg": x.get("leg", ""),
+                "dist_to_next_stop_m": x.get("dist_to_next_stop_m", ""),
+                "t_in_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t0 + t_in)) if t0 else "",
+                "time_in_s": b["t_in_s"], "time_out_s": b["t_out_s"], "dt_s": b["dt_s"],
+                "limit_kmh": b["limit_kmh"], "gradient_permille": x.get("gradient_permille", ""),
+                "curve_radius_m": x.get("curve_radius_m", ""), "elevation_m": x.get("elevation_m", ""),
+                "speed_in_kmh": b["v_in_kmh"], "speed_out_kmh": b["v_out_kmh"], "speed_mean_kmh": b["v_mean_kmh"],
+                "speed_min_kmh": b["v_min_kmh"], "speed_max_kmh": b["v_max_kmh"], "accel_mean_mps2": b["a_mean_mps2"],
+                "gps_quality": b["gps_quality"], "gps_fixes": b["n_fixes"],
+                "gps_offset_m": round(sum(off[k]) / len(off[k]), 1) if off.get(k) else "",
+                "baro_dh_m": b["baro_dh_m"], "stopped": b["stopped"], "stop_station": b["stop_station"],
+                "stop_s": b["stop_s"], "partial": b["partial"],
+                "energy_kwh": b["energy_kwh"], "regen_kwh": b["regen_kwh"], "net_kwh": b["net_kwh"],
+                "energy_cum_kwh": round(cum, 3) if e is not None else "",
+                "advised_kmh": b["advice_kmh"], "advice": x.get("das_advice", ""),
+                "shown_kmh": round(sum(shown[k]) / len(shown[k]), 1) if shown.get(k) else "",
+                "stop_approach": int(k in approach),
+                "rl_time_in_s": round(m["t_in"], 1) if m else "", "rl_dt_s": round(m["t_out"] - m["t_in"] + 1, 1) if m else "",
+                "rl_speed_mean_kmh": round(sum(m["v"]) / len(m["v"]), 2) if m and m["v"] else "",
+                "rl_energy_kwh": rl_e if rl_e is not None else "", "rl_energy_cum_kwh": round(m["cum"], 3) if m else "",
+                "excess_kwh": round(e - rl_e, 3) if e is not None and rl_e is not None else "",
+                "plan_speed_kmh": x.get("ref_speed_kmh", ""), "plan_time_s": x.get("ref_time_s", ""),
+                "plan_energy_kwh": x.get("ref_energy_kwh", ""),
             })
     return out
 

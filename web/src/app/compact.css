@@ -1,0 +1,74 @@
+/* The phone app's driver display, made compact so the map (and the train on it) gets more of the
+   screen. Only in the app (html.in-app, set in main.tsx) and only on upright phones; the website and
+   wide or sideways screens keep their own sizes. Live and Simulator share these classes. */
+@media (max-width: 759px) and (orientation: portrait) {
+  html.in-app .hud { gap: 6px; padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right));
+    padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: 6px; }
+  html.in-app .hud-drive { gap: 6px; }
+  html.in-app .hud-trip { gap: 5px; }
+
+  /* trip line */
+  html.in-app .trip-chip { padding: 5px 6px 5px 11px; border-radius: 12px; column-gap: 6px; }
+  html.in-app .trip-main { font-size: 13.5px; }
+  html.in-app .trip-sub { font-size: 11px; }
+  html.in-app .chev { width: 26px; height: 26px; }
+  html.in-app .chev svg { width: 14px; height: 14px; }
+
+  /* advice */
+  html.in-app .advice { min-height: 58px; border-radius: 12px; }
+  html.in-app .advice-sug { width: 74px; padding: 4px 3px; }
+  html.in-app .advice-sug span { font-size: 9px; letter-spacing: 0.06em; }
+  html.in-app .advice-sug b { font-size: 34px; }
+  html.in-app .advice-sug small { font-size: 9.5px; }
+  html.in-app .advice-body { padding: 6px 10px; gap: 2px; }
+  html.in-app .advice-verb { font-size: 15px; padding-right: 20px; }
+  html.in-app .advice-hint, html.in-app .advice-sub { font-size: 11.5px; }
+  html.in-app .advice-info { top: 3px; right: 3px; }
+
+  /* speed and limit */
+  html.in-app .instruments { gap: 7px; }
+  html.in-app .gauge { width: 66px; height: 66px; }
+  html.in-app .limit-sign { width: 40px; height: 40px; border-width: 4px; margin-bottom: 2px; }
+  html.in-app .limit-sign b { font-size: 17px; }
+
+  /* playback / recording bar */
+  html.in-app .playbar { gap: 4px; padding: 3px; }
+  html.in-app .playbar .btn-play { width: 32px; height: 32px; }
+  html.in-app .playbar .btn-play svg { width: 14px; height: 14px; }
+  html.in-app .playbar .chip { padding: 5px 9px; font-size: 12.5px; }
+  html.in-app .link-pill { font-size: 11.5px; padding: 4px 8px; gap: 5px; }
+  html.in-app .link-pill i { width: 7px; height: 7px; }
+
+  html.in-app .recenter { padding: 7px 12px; font-size: 13.5px; gap: 6px; }
+  html.in-app .recenter svg { width: 13px; height: 13px; }
+
+  /* cards */
+  html.in-app .panel { border-radius: 12px; }
+  html.in-app .lbl { font-size: 9.5px; }
+  html.in-app .info-btn { width: 18px; height: 18px; }
+  html.in-app .info-btn svg { width: 14px; height: 14px; }
+  html.in-app .punct { font-size: 11px; padding: 2px 8px; }
+
+  html.in-app .next-card { gap: 3px; padding: 6px 11px 7px; }
+  html.in-app .nc-head { min-height: 18px; }
+  html.in-app .next-name { font-size: 15px; }
+  html.in-app .nc-dist b { font-size: 19px; }
+  html.in-app .nc-dist small { font-size: 11px; }
+  html.in-app .timeline { padding-top: 4px; }
+  html.in-app .timeline div + div { padding-left: 9px; }
+  html.in-app .timeline b { font-size: 16px; }
+
+  html.in-app .energy-card { gap: 3px; padding: 5px 11px 7px; }
+  html.in-app .ec-elapsed { font-size: 11px; }
+  html.in-app .ec-elapsed b { font-size: 13.5px; }
+  html.in-app .ec-row { gap: 5px; }
+  html.in-app .ec-val { padding: 3px 7px 3px; border-radius: 8px; }
+  html.in-app .ec-val .lbl { font-size: 10px; }
+  html.in-app .ec-val b { font-size: 17px; }
+  html.in-app .ec-val small { font-size: 9.5px; }
+  html.in-app .ec-note { font-size: 11px; padding: 4px 7px; }
+
+  /* tab bar */
+  html.in-app .tabbar a { padding: 5px 0 4px; gap: 1px; font-size: 10.5px; }
+  html.in-app .tabbar svg { width: 20px; height: 20px; }
+}

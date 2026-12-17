@@ -1,6 +1,6 @@
 # Train DAS phone app
 
-Android app (React Native) that records a real trip on the Toshkent-Janubiy ↔
+Android and iOS app (React Native) that records a real trip on the Toshkent-Janubiy ↔
 Xo'jakent line and shows the driver the laptop's advice. The laptop runs the server in
 `../server` (model, NeTrainSim, trip recorder); the phone and the laptop talk over
 the phone's Wi-Fi hotspot.
@@ -14,6 +14,12 @@ the phone's Wi-Fi hotspot.
   A packet leaves the disk queue only after the laptop acks it. The service keeps
   running with the screen off and after the app is swiped away; if Android kills it,
   it comes back (START_STICKY) and goes on with the same trip.
+- **iPhone, native (Swift, `ios/TrainDas/Live`).** The same recorder and the same
+  protocol: background location (the blue pill in the status bar) keeps GNSS,
+  accelerometer, barometer and the link running with the screen off; packets go to
+  `Application Support/trips/<trip>/packets.jsonl` first. iOS has no foreground
+  service: if the app is swiped away, recording stops, and the next launch goes on
+  with the same trip. Downloads go to the Files app (On My iPhone › Train DAS).
 - **Phone, UI (`App.tsx`).** A WebView that shows the web app (`../web`), built in
   "app" mode, so the screens and components are the same as on
   train-das.vercel.app. Four tabs:
@@ -60,6 +66,23 @@ rest works offline.
 Checks: `npx tsc --noEmit`, `npx eslint App.tsx src`, `npx jest`; for the page, the
 checks in `../web`.
 
+### iOS
+
+Needs Xcode and CocoaPods.
+
+```bash
+cd ios && pod install
+```
+
+```bash
+open ios/TrainDas.xcworkspace
+```
+
+The "Bundle web UI" build phase runs `npm run build:app` in `../web` and copies the
+page into the app (`SKIP_WEB_BUILD=1` uses the last build). For an iPhone, pick your
+team under Signing & Capabilities and build the Release configuration (Debug loads
+the JS from Metro). The simulator reaches the server at `localhost:8000`.
+
 ## On the train
 
 1. Laptop: start the server (`server/docker-compose.yaml`), join the phone's hotspot,
@@ -83,7 +106,8 @@ checks in `../web`.
 
 If the phone restarts during a trip, opening the app starts the same trip again.
 
-The files are in `server/data/live/<trip>/`: `live_feed.csv` (the web Live page's
+The files are in `server/data/live/<trip>/`: `dataset_50m.csv` (everything combined,
+a row per 50 m; the report's "Download all data" button), `live_feed.csv` (the web Live page's
 download format), `rows_1s.csv`, `bins_50m.csv`, `result_50m.csv` (same columns as
 the RL `result_50m.csv`), `stops.json`, `summary.json` and the raw log. The report in
 the Reports tab saves any of them to the phone.

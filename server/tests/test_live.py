@@ -374,6 +374,67 @@ def test_finishing_a_virtual_train_stops_it(client):
     assert client.post("/live/trip/no-such-trip/finish").status_code == 404
 
 
+def test_the_system_brings_the_train_to_each_stop(tmp_path):
+    """The model knows no stations: near each stop a braking curve to the platform is
+    shown instead (as in the web simulator), down to a crawl, and let go after departure."""
+    vt = VirtualTrain(TRACK, "up", "SHB", end_station="NRH", seed=2)
+    trip = run_trip(tmp_path, vt)
+    rows = [r for r in csv.DictReader(open(trip.dir / "rows_1s.csv")) if r["chainage_m"]]
+    for sid in ("FRZ", "NRH"):
+        c = TRACK.station_by_id[sid].chainage_m
+        near = [r for r in rows if 0 < c - float(r["chainage_m"]) < 400 and float(r["speed_kmh"]) > 1]
+        app = [r for r in near if r["shown_mode"] == "approach"]
+        assert app, sid
+        start = max(c - float(r["chainage_m"]) for r in app)
+        assert 150 < start < 400, (sid, start)  # begins where braking at 0.5 m/s² must begin
+        last = min(app, key=lambda r: c - float(r["chainage_m"]))
+        assert c - float(last["chainage_m"]) < 10 and float(last["shown_kmh"]) <= 5, (sid, last)
+        shown = [float(r["shown_kmh"]) for r in app]
+        assert all(b <= a for a, b in zip(shown, shown[1:])), sid  # only falls
+    fr = TRACK.station_by_id["FRZ"].chainage_m
+    after = [r for r in rows if 5 < float(r["chainage_m"]) - fr < 300]
+    assert after and not any(r["shown_mode"] == "approach" for r in after)
+    data = list(csv.DictReader(open(trip.dir / "dataset_50m.csv")))
+    assert any(r["stop_approach"] == "1" for r in data) and any(r["stop_approach"] == "0" for r in data)
+
+
+def test_dataset_50m_is_one_row_per_bin(tmp_path):
+    vt = VirtualTrain(TRACK, "up", "SHB", end_station="NRH", seed=5)
+    trip = run_trip(tmp_path, vt)
+    rows = list(csv.DictReader(open(trip.dir / "dataset_50m.csv")))
+    bins = list(csv.DictReader(open(trip.dir / "bins_50m.csv")))
+    from live.trip import DATASET_COLUMNS
+    assert list(rows[0]) == DATASET_COLUMNS
+    assert [int(r["bin"]) for r in rows] == sorted(int(b["bin"]) for b in bins)  # travel order, every bin once
+    assert all(r["lat"] and r["lon"] and r["leg"] and r["t_in_utc"].endswith("Z") for r in rows)
+    assert {r["stop_station"] for r in rows if r["stop_station"]} >= {"SHB", "FRZ", "NRH"}
+
+
+def test_deleting_a_trip(client):
+    r = client.post("/live/virtual", json={"start_station": "TJN", "direction": "up", "speed": 1,
+                                           "trip_id": "v3"})
+    assert r.status_code == 200, r.text
+    assert client.delete("/live/trip/v3").status_code == 409  # still playing
+    assert client.post("/live/trip/v3/finish").status_code == 200
+    r = client.delete("/live/trip/v3")
+    assert r.status_code == 200, r.text
+    assert "v3" not in [t["trip"] for t in client.get("/live/trips").json()]
+    assert client.get("/live/trip/v3/report").status_code == 404
+    assert client.delete("/live/trip/v3").status_code == 404
+    assert client.delete("/live/trip/..").status_code == 404
+    # called directly, as a raw request could send it
+    import asyncio
+    from fastapi import HTTPException
+    import main
+    for bad in ("..", ".", "...", "a/b"):
+        try:
+            asyncio.run(main.live_trip_delete(bad, type("R", (), {"app": client.app})()))
+            raise AssertionError(bad)
+        except HTTPException as e:
+            assert e.status_code == 404
+    assert main.LIVE_DIR.is_dir()
+
+
 def test_a_long_gps_loss_does_not_run_away_and_relocks_far_away():
     """An hour without GNSS (phone GPS died, emulator feed stopped): the speed is held,
     never above the line's top speed, and fixes far from the guess relock the filter."""

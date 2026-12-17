@@ -47,7 +47,7 @@ import asyncio
 from db import Database
 from live.timetable import Timetable
 from live.track import Track
-from live.trip import LiveTrip, trip_report, write_live_feed
+from live.trip import LiveTrip, trip_report, write_dataset, write_live_feed
 from live.virtual import Noise, VirtualTrain
 from geo import GeoTableError, GeoTrack, parse_geo_table
 from route import OBSERVATION_NAMES, TIME_MAX, Normalizer, Route, pace_schedule, parse_links, parse_nodes, parse_train
@@ -982,17 +982,20 @@ def live_trip(trip_id: str, request: Request) -> dict:
 
 
 @app.get("/live/trip/{trip_id}/file/{name}")
-def live_trip_file(trip_id: str, name: str):
+def live_trip_file(trip_id: str, name: str, request: Request):
     """raw.jsonl, rows_1s.csv, bins_50m.csv, result_50m.csv, stops.json, summary.json,
-    live_feed.csv (the web Live page's CSV columns; written fresh for a running trip)."""
+    live_feed.csv (the web Live page's CSV columns; written fresh for a running trip),
+    dataset_50m.csv (everything combined per 50 m; a finished trip only)."""
     if not TRIP_ID_RE.match(trip_id) or name not in {
             "raw.jsonl", "rows_1s.csv", "bins_50m.csv", "result_50m.csv", "stops.json", "summary.json",
-            "live_feed.csv"}:
+            "live_feed.csv", "dataset_50m.csv"}:
         raise HTTPException(404, "No such file")
     path = LIVE_DIR / trip_id / name
     if name == "live_feed.csv" and (LIVE_DIR / trip_id).is_dir() and not (
             path.is_file() and (LIVE_DIR / trip_id / "summary.json").is_file()):
         write_live_feed(LIVE_DIR / trip_id)
+    if name == "dataset_50m.csv" and not path.is_file() and (LIVE_DIR / trip_id / "summary.json").is_file():
+        write_dataset(LIVE_DIR / trip_id, request.app.state.track)  # trips finished before this file existed
     if not path.is_file():
         raise HTTPException(404, f"{name} is not written yet")
     return FileResponse(path, filename=f"{trip_id}_{name}")
@@ -1033,6 +1036,28 @@ async def live_trip_finish(trip_id: str, request: Request) -> dict:
         except asyncio.CancelledError:
             pass
     return (await run_in_threadpool(t.handle, {"type": "finish"}))[-1]
+
+
+@app.delete("/live/trip/{trip_id}")
+async def live_trip_delete(trip_id: str, request: Request) -> dict:
+    """Delete a finished trip: its folder with every file. A trip still recording
+    (or a virtual train still playing) is refused: finish it first."""
+    folder = LIVE_DIR / (trip_id or "")
+    # only a folder right inside LIVE_DIR ("." and ".." pass the id pattern)
+    if (not TRIP_ID_RE.match(trip_id or "") or trip_id.strip(".") == ""
+            or folder.resolve().parent != LIVE_DIR.resolve() or not folder.is_dir()):
+        raise HTTPException(404, f"No live trip {trip_id}")
+    state = request.app.state
+    t = state.trips.get(trip_id)
+    finished = t.finished if t is not None else (LIVE_DIR / trip_id / "summary.json").is_file()
+    if trip_id in state.feeders or not finished:
+        raise HTTPException(409, "The trip is still recording: finish it first")
+    if t is not None:
+        with state.trips_lock:
+            state.trips.pop(trip_id, None)
+        t.close()
+    await run_in_threadpool(shutil.rmtree, folder)
+    return {"deleted": trip_id}
 
 
 class VirtualRequest(BaseModel):
