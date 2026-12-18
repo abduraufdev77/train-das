@@ -57,3 +57,45 @@
 @keyframes live-here-pulse { from { transform: scale(.6); opacity: 1; } to { transform: scale(2.2); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .live-here-ring { animation: none; } }
 .live-legend i.here { background: #d23a30; box-shadow: 0 0 0 3px rgba(210, 58, 48, .3); }
+
+/* Sessions page: every train connected to the inference server */
+.sess { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr minmax(340px, 460px); overflow: hidden; }
+.sess-map-wrap { position: relative; min-height: 320px; }
+.sess-side { overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: var(--bg); }
+.sess-url summary { cursor: pointer; }
+.sess-url .live-input { margin-top: 6px; }
+.sess-list { display: flex; flex-direction: column; gap: 10px; }
+.sess-card { padding: 14px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); border-radius: var(--r);
+  border: 2px solid transparent; cursor: pointer; }
+.sess-card.on { border-color: var(--teal); }
+.sess-card-head { display: flex; align-items: center; gap: 10px; }
+.sess-swatch { width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--line); }
+.sess-title { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sess-title b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sess-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sess-big { font-family: var(--f-num); font-size: 38px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.sess-mid { font-family: var(--f-num); font-size: 26px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.sess-big small, .sess-mid small { font-size: 14px; color: var(--muted); font-weight: 500; }
+.sess-key { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: 3px; }
+.sess-chart { position: relative; }
+.sess-chart svg { display: block; }
+.sess-chart .grid { stroke: var(--line); }
+.sess-chart .tick { font-size: 10.5px; fill: var(--muted); }
+.sess-chart .series { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.sess-chart .crosshair { stroke: var(--muted); stroke-dasharray: 3 3; }
+.sess-tip { position: absolute; top: 0; width: 140px; pointer-events: none; display: flex; flex-direction: column; gap: 1px;
+  background: rgba(255, 255, 255, .96); border-radius: 8px; padding: 5px 8px; font-size: 12px; box-shadow: var(--shadow); font-variant-numeric: tabular-nums; }
+.sess-tip i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+.sess-progress { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.sess-progress > div { height: 100%; border-radius: 3px; }
+.sess-legend-item { border: 0; background: none; padding: 0; font: inherit; cursor: pointer; }
+.sess-legend-item i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.sess-pin { display: flex; align-items: center; gap: 4px; cursor: pointer; transform: translateX(calc(50% - 9px)); }
+.sess-pin-dot { width: 18px; height: 18px; border-radius: 50%; background: var(--c); border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .45); flex: none; }
+.sess-pin-label { background: #fff; color: var(--ink); border-left: 4px solid var(--c); border-radius: 6px; padding: 1px 6px;
+  font-size: 12px; font-weight: 700; white-space: nowrap; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); }
+.sess-pin.stale { opacity: .55; }
+@media (max-width: 860px) {
+  .sess { grid-template-columns: 1fr; grid-template-rows: 45vh auto; overflow-y: auto; }
+  .sess-side { overflow: visible; }
+}

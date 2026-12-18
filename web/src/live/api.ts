@@ -88,6 +88,7 @@ export interface PredictRequest {
 
 export interface SessionInfo {
   session_id: string;
+  label: string;
   trip: "forward" | "return";
   deadline_s: number;
   route_length_m: number;
@@ -96,6 +97,49 @@ export interface SessionInfo {
   route: RouteGeometry;
   rl_sim_state: SimState;
   driver_sim_state: SimState;
+}
+
+/** One running session as GET /sessions lists it (the dashboard). */
+export interface SessionSummary {
+  session_id: string;
+  label: string;
+  trip: "forward" | "return";
+  /** unix seconds */
+  created_at: number;
+  /** seconds since the session's last call */
+  last_seen_s: number;
+  predictions: number;
+  sim_time_s: number;
+  deadline_s: number;
+  route_length_m: number;
+  /** latest /predict; null before the first one */
+  current: null | {
+    time_s: number;
+    speed_mps: number;
+    speed_limit_mps: number;
+    rl_output: number;
+    coast: boolean;
+    /** rl_output × limit; null = coast */
+    recommended_speed_mps: number | null;
+    distance_m: number;
+    /** GPS fix snapped onto the track */
+    lonlat: LonLat;
+    gps_lonlat: LonLat;
+    gps_offset_m: number;
+    updated_at: number;
+  };
+  rl: SimSummary;
+  driver: SimSummary;
+  /** [t (s), energy consumed so far (kWh)], downsampled */
+  energy_history: { rl: [number, number][]; driver: [number, number][] };
+}
+
+export interface SimSummary {
+  position_m: number;
+  speed_mps: number;
+  energy_kwh: number;
+  lonlat: LonLat | null;
+  arrived: boolean;
 }
 
 export interface RouteFiles {
@@ -154,15 +198,21 @@ function form(files: RouteFiles, extra: Record<string, string> = {}): FormData {
 }
 
 export const api = {
-  health: (base: string) => call<{ status: string; session_id: string | null }>(base, "/health", undefined, 5_000),
+  health: (base: string) => call<{ status: string; sessions: number; session_ids: string[] }>(base, "/health", undefined, 5_000),
   previewRoute: (base: string, files: RouteFiles) =>
     call<RouteGeometry>(base, "/route", { method: "POST", body: form(files) }),
-  startSession: (base: string, files: RouteFiles, trip: "forward" | "return") =>
-    call<SessionInfo>(base, "/session", { method: "POST", body: form(files, { trip }) }),
+  /** starts a new session next to any others already running */
+  startSession: (base: string, files: RouteFiles, trip: "forward" | "return", label = "") =>
+    call<SessionInfo>(base, "/session", { method: "POST", body: form(files, { trip, label }) }),
   /** after the real train has arrived: the policy drives the RL sim to the end of the route */
   finish: (base: string, sessionId: string) =>
     call<FinishResponse>(base, `/session/finish?session_id=${encodeURIComponent(sessionId)}`, { method: "POST" }, 300_000),
-  stopSession: (base: string) => call<{ stopped: string }>(base, "/session", { method: "DELETE" }),
+  stopSession: (base: string, sessionId: string) =>
+    call<{ stopped: string }>(base, `/session?session_id=${encodeURIComponent(sessionId)}`, { method: "DELETE" }),
+  /** every running session, for the dashboard */
+  sessions: (base: string, points = 300) => call<SessionSummary[]>(base, `/sessions?points=${points}`, undefined, 10_000),
+  sessionRoute: (base: string, sessionId: string) =>
+    call<RouteGeometry>(base, `/session/route?session_id=${encodeURIComponent(sessionId)}`),
   predict: (base: string, body: PredictRequest) =>
     call<PredictResponse>(base, "/predict", {
       method: "POST",

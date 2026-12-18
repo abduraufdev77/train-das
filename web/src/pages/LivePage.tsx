@@ -9,6 +9,7 @@ import "../live/live.css";
 
 const DEFAULT_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost:8000";
 const URL_KEY = "live.apiUrl";
+const LABEL_KEY = "live.label";
 const FILES: { kind: FileKind; label: string; hint: string; accept: string }[] = [
   { kind: "nodes", label: "Nodes file", hint: "NeTrainSim -n", accept: ".dat,.txt" },
   { kind: "links", label: "Links file", hint: "NeTrainSim -l", accept: ".dat,.txt" },
@@ -41,6 +42,7 @@ export default function LivePage() {
   const [files, setFiles] = useState<Partial<RouteFiles>>({});
   const [checks, setChecks] = useState<Partial<Record<FileKind, FileCheck>>>({});
   const [trip, setTrip] = useState<"forward" | "return">("forward");
+  const [label, setLabel] = useState(() => localStorage.getItem(LABEL_KEY) ?? "");
   const [route, setRoute] = useState<RouteGeometry | null>(null);
   const [routeError, setRouteError] = useState<string | null>(null);
   const [session, setSession] = useState<SessionInfo | null>(null);
@@ -51,6 +53,7 @@ export default function LivePage() {
   const last = feed[feed.length - 1];
 
   useEffect(() => { localStorage.setItem(URL_KEY, url); }, [url]);
+  useEffect(() => { localStorage.setItem(LABEL_KEY, label); }, [label]);
   useEffect(() => {
     let live = true;
     const ping = () => api.health(url).then(() => live && setOnline(true)).catch(() => live && setOnline(false));
@@ -87,7 +90,9 @@ export default function LivePage() {
     stop();
     setBusy("Starting the simulators…");
     try {
-      const s = await api.startSession(url, files as RouteFiles, trip);
+      // restarting: stop this page's old session first (other trains' sessions keep running)
+      if (session) await api.stopSession(url, session.session_id).catch(() => null);
+      const s = await api.startSession(url, files as RouteFiles, trip, label);
       setSession(s);
       setRoute(s.route);
     } catch (e) {
@@ -98,7 +103,7 @@ export default function LivePage() {
   };
   const stopSession = async () => {
     stop();
-    await api.stopSession(url).catch(() => null);
+    if (session) await api.stopSession(url, session.session_id).catch(() => null);
     setSession(null);
   };
 
@@ -141,6 +146,9 @@ export default function LivePage() {
             </p>
           )}
           {routeError && <p className="bad small">✗ {routeError}</p>}
+          <label className="lbl" htmlFor="train-label">Train name <span className="muted">(shown on the Sessions page)</span></label>
+          <input id="train-label" className="live-input" value={label} maxLength={60} placeholder="e.g. 7012 Tashkent–Khodjikent"
+            onChange={(e) => setLabel(e.target.value)} />
           <div className="live-row">
             <label className="lbl" htmlFor="trip">Trip</label>
             <select id="trip" value={trip} onChange={(e) => setTrip(e.target.value as "forward" | "return")}>
@@ -153,7 +161,7 @@ export default function LivePage() {
             {session && <button className="chip danger" onClick={stopSession}>Stop</button>}
           </div>
           {busy && <p className="muted">{busy}</p>}
-          {session && <p className="muted small">Session {session.session_id}: deadline {clock(session.deadline_s)}, train {session.train_length_m} m</p>}
+          {session && <p className="muted small">Session {session.label} ({session.session_id}): deadline {clock(session.deadline_s)}, train {session.train_length_m} m</p>}
         </section>
 
         <section className="card live-card">
